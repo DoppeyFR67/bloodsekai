@@ -5,6 +5,8 @@
 #import <VideoToolbox/VideoToolbox.h>
 #import <QuartzCore/QuartzCore.h>
 #import <pthread.h>
+#import <stdatomic.h>
+#include <dlfcn.h>
 #include "far.h"
 #if !__has_feature(objc_arc)
 #error build me with -fobjc-arc
@@ -29,15 +31,13 @@ int32_t far_allowed(void) { return (CGPreflightScreenCaptureAccess() ? 1 : 0) | 
 int32_t far_ask(void) { if (!CGPreflightScreenCaptureAccess()) CGRequestScreenCaptureAccess(); if (!CGPreflightPostEventAccess()) CGRequestPostEventAccess(); return far_allowed(); }
 
 // ---- the screen
-static CGVirtualDisplay *plugged; static uint32_t screen;
+static CGVirtualDisplay *plugged; static uint32_t screen, target, own_w, own_h, own_hz;   // ours if there is one; the one being shown
 uint32_t far_plug(uint32_t wide, uint32_t high, uint32_t hz) { @autoreleasepool {
     CGVirtualDisplayDescriptor *d = [NSClassFromString(@"CGVirtualDisplayDescriptor") new]; if (!d) return 0;
     d.name = @"Far Screen"; d.queue = dispatch_queue_create("far.screen", 0); d.sizeInMillimeters = CGSizeMake(600, 340); d.maxPixelsWide = wide; d.maxPixelsHigh = high; d.vendorID = 0x4653; d.productID = 1; d.serialNum = 1;
-    uint32_t before = CGMainDisplayID(); plugged = [[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:d]; CGVirtualDisplaySettings *s = [NSClassFromString(@"CGVirtualDisplaySettings") new]; s.hiDPI = 1;
+    plugged = [[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:d]; CGVirtualDisplaySettings *s = [NSClassFromString(@"CGVirtualDisplaySettings") new]; s.hiDPI = 1;
     s.modes = @[ [[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:wide / 2 height:high / 2 refreshRate:hz] ]; if (!plugged || ![plugged applySettings:s]) { plugged = nil; return 0; }
-    screen = plugged.displayID; for (int i = 0; i < 40 && !CGDisplayIsActive(screen); i++) usleep(50000); usleep(300000);
-    // The desktop as it is, with all its windows, goes on showing on the new screen: the old one becomes its mirror. When ours is unplugged everything is where it was.
-    CGDisplayConfigRef c; if (before && before != screen && !CGBeginDisplayConfiguration(&c)) { CGConfigureDisplayMirrorOfDisplay(c, before, screen); if (CGCompleteDisplayConfiguration(c, kCGConfigureForAppOnly)) CGCancelDisplayConfiguration(c); usleep(500000); }
+    own_w = wide; own_h = high; own_hz = hz; screen = plugged.displayID; for (int i = 0; i < 40 && !CGDisplayIsActive(screen); i++) usleep(50000); usleep(300000);
     return screen; } }
 void far_unplug(void) { @autoreleasepool { plugged = nil; screen = 0; } }
 
@@ -82,11 +82,14 @@ static void squeeze(void) {
 @end
 @implementation FarOut
 - (void)stream:(SCStream *)s didOutputSampleBuffer:(CMSampleBufferRef)b ofType:(SCStreamOutputType)t {
-    CVPixelBufferRef p = CMSampleBufferGetImageBuffer(b); if (!p) return; CVPixelBufferRetain(p); CVPixelBufferRelease(now_); now_ = p; now_at = changed = far_now(); polish = 2; squeeze();
+    CVPixelBufferRef p = CMSampleBufferGetImageBuffer(b); if (!p || s != stream) return; CVPixelBufferRetain(p); CVPixelBufferRelease(now_); now_ = p; now_at = changed = far_now(); polish = 2; squeeze();
 }
-- (void)stream:(SCStream *)s didStopWithError:(NSError *)e { fprintf(stderr, "farscreen: the capture ended: %s\n", e.localizedDescription.UTF8String); far_stop(); }
+- (void)stream:(SCStream *)s didStopWithError:(NSError *)e {   // (the screen was pulled out, for example: then the main one goes on)
+    fprintf(stderr, "farscreen: the capture ended: %s\n", e.localizedDescription.UTF8String);
+    dispatch_async(work, ^{ if (s != stream) return; uint32_t was = target; dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ usleep(500000); if (was == CGMainDisplayID() || !far_choose(CGMainDisplayID())) far_stop(); }); });
+}
 @end
-static FarOut *taker;
+static FarOut *taker; static uint32_t cap_w, cap_h, bits;
 
 // The pointer is drawn by the other side, so it never lags behind the hand. It only has to know what it looks like.
 static void watch_pointer(void) { @autoreleasepool {
@@ -95,27 +98,60 @@ static void watch_pointer(void) { @autoreleasepool {
     uint64_t sum = 1469598103934665603ull ^ (uint64_t)(w * 4096 + h); for (size_t i = 0; i < n; i++) sum = (sum ^ q[i]) * 1099511628211ull; if (sum == was && turn++ % 300) { free(q); return; } was = sum;
     put((FarPacket){ .kind = FAR_CURSOR, .size = (uint32_t)n, .width = w, .height = h, .hot_x = (int)(c.hotSpot.x * 2), .hot_y = (int)(c.hotSpot.y * 2) }, q); } }
 
-int32_t far_start(uint32_t wide, uint32_t high, uint32_t mbit) { @autoreleasepool {
-    if (!work) work = dispatch_queue_create("far.work", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0)); uint32_t of = screen ? screen : CGMainDisplayID();
-    pthread_mutex_lock(&lock); over = 0; pthread_mutex_unlock(&lock); __block VTCompressionSessionRef v = NULL;
-    if (VTCompressionSessionCreate(NULL, wide, high, kCMVideoCodecType_HEVC, (__bridge CFDictionaryRef)@{ (id)kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder : @YES }, NULL, NULL, NULL, NULL, &v)) { far_stop(); return 0; }
-    NSDictionary *o = @{ (id)kVTCompressionPropertyKey_RealTime : @YES, (id)kVTCompressionPropertyKey_AllowFrameReordering : @NO, (id)kVTCompressionPropertyKey_ExpectedFrameRate : @240, (id)kVTCompressionPropertyKey_AverageBitRate : @((long)mbit * 1000000), (id)kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality : @YES, (id)kVTCompressionPropertyKey_MaxKeyFrameInterval : @1000000,
+/// The Mac's screens from left to right. Every one: number, width, height, Hz, marks (1 the main one, 2 ours), then its name with one byte before it that says how long.
+static int listed(CGDirectDisplayID *id) { uint32_t n = 0; if (CGGetActiveDisplayList(12, id, &n)) return 0; for (uint32_t i = 1; i < n; i++) for (uint32_t j = i; j && CGDisplayBounds(id[j]).origin.x < CGDisplayBounds(id[j - 1]).origin.x; j--) { uint32_t t = id[j]; id[j] = id[j - 1]; id[j - 1] = t; } return (int)n; }
+static void pixels(uint32_t id, uint32_t *w, uint32_t *h, uint32_t *hz) { CGDisplayModeRef m = CGDisplayCopyDisplayMode(id); *w = m ? (uint32_t)CGDisplayModeGetPixelWidth(m) : 0; *h = m ? (uint32_t)CGDisplayModeGetPixelHeight(m) : 0; *hz = m ? (uint32_t)lround(CGDisplayModeGetRefreshRate(m)) : 0; if (!*hz) *hz = 60; if (m) CGDisplayModeRelease(m); if (screen && id == screen) { *w = own_w; *h = own_h; *hz = own_hz; } /* (macOS does not know that yet about a screen that has only just come) */ }
+static NSData *screens(void) {
+    static CFDictionaryRef (*info)(uint32_t); static dispatch_once_t o; dispatch_once(&o, ^{ void *h = dlopen("/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay", RTLD_LAZY); if (h) info = (CFDictionaryRef(*)(uint32_t))dlsym(h, "CoreDisplay_DisplayCreateInfoDictionary"); });
+    CGDirectDisplayID id[12]; int n = listed(id); NSMutableData *d = [NSMutableData data];
+    for (int i = 0; i < n; i++) {
+        uint32_t v[5] = { id[i] }; pixels(id[i], &v[1], &v[2], &v[3]); v[4] = (id[i] == CGMainDisplayID() ? 1 : 0) | (screen && id[i] == screen ? 2 : 0); NSDictionary *x = info ? (__bridge_transfer NSDictionary *)info(id[i]) : nil, *names = x[@"DisplayProductName"];
+        NSString *s = screen && id[i] == screen ? @"Extra screen" : [names isKindOfClass:NSDictionary.class] ? names[@"en_US"] ?: names.allValues.firstObject : nil; if (!s.length) s = [NSString stringWithFormat:@"Screen %d", i + 1]; if (s.length > 40) s = [s substringToIndex:40];
+        NSData *t = [s dataUsingEncoding:NSUTF8StringEncoding]; uint8_t k = (uint8_t)MIN(255, t.length); [d appendBytes:v length:sizeof v]; [d appendBytes:&k length:1]; [d appendBytes:t.bytes length:k];
+    } return d; }
+/// Tells the other side, if something is different from the last time.
+static void tell_screens(int always) { @autoreleasepool { static NSData *was; @synchronized(NSProcessInfo.processInfo) { NSData *d = screens(); if (!always && [d isEqual:was]) return; was = d; uint8_t *q = malloc(d.length + 1); memcpy(q, d.bytes, d.length); put((FarPacket){ .kind = FAR_SCREENS, .size = (uint32_t)d.length }, q); } } }
+
+static SCDisplay *seen(uint32_t id) { __block SCDisplay *d = nil; dispatch_semaphore_t done = dispatch_semaphore_create(0); [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *x, NSError *e) { for (SCDisplay *y in x.displays) if (y.displayID == id) d = y; if (!d) fprintf(stderr, "farscreen: cannot see screen %u: %s\n", id, e.localizedDescription.UTF8String ?: "it is not in macOS's list"); dispatch_semaphore_signal(done); }]; dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)); return d; }
+static void no_pictures(void) { if (stream) [stream stopCaptureWithCompletionHandler:nil]; stream = nil; if (chip) { VTCompressionSessionCompleteFrames(chip, kCMTimeInvalid); VTCompressionSessionInvalidate(chip); CFRelease(chip); chip = NULL; } CVPixelBufferRelease(now_); now_ = NULL; }
+/// From now on pictures of this screen. (What is under way of the last one still arrives, before the word that a new one begins.)
+static int aim(uint32_t of) {
+    SCDisplay *d = seen(of); if (!d) return 0; uint32_t w, h, hz; pixels(of, &w, &h, &hz); if (!w || !h) return 0; double k = fmin(1, fmin((double)cap_w / w, (double)cap_h / h)); w = (uint32_t)(w * k) & ~1u; h = (uint32_t)(h * k) & ~1u; VTCompressionSessionRef v = NULL;
+    if (VTCompressionSessionCreate(NULL, w, h, kCMVideoCodecType_HEVC, (__bridge CFDictionaryRef)@{ (id)kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder : @YES }, NULL, NULL, NULL, NULL, &v)) return 0;
+    NSDictionary *o = @{ (id)kVTCompressionPropertyKey_RealTime : @YES, (id)kVTCompressionPropertyKey_AllowFrameReordering : @NO, (id)kVTCompressionPropertyKey_ExpectedFrameRate : @240, (id)kVTCompressionPropertyKey_AverageBitRate : @((long)bits * 1000000), (id)kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality : @YES, (id)kVTCompressionPropertyKey_MaxKeyFrameInterval : @1000000,
         (id)kVTCompressionPropertyKey_ColorPrimaries : (id)kCVImageBufferColorPrimaries_ITU_R_709_2, (id)kVTCompressionPropertyKey_TransferFunction : (id)kCVImageBufferTransferFunction_ITU_R_709_2, (id)kVTCompressionPropertyKey_YCbCrMatrix : (id)kCVImageBufferYCbCrMatrix_ITU_R_709_2 };
-    for (id k in o) VTSessionSetProperty(v, (__bridge CFStringRef)k, (__bridge CFTypeRef)o[k]); VTCompressionSessionPrepareToEncodeFrames(v);
-    dispatch_sync(work, ^{ chip = v; seq = shown = 0; busy = owed = polish = 0; fresh = 1; }); taker = [FarOut new]; __block int32_t ok = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *x, NSError *e) {
-        SCDisplay *d = nil; for (SCDisplay *y in x.displays) if (y.displayID == of) d = y; if (!d) { fprintf(stderr, "farscreen: cannot see the screen: %s\n", e.localizedDescription.UTF8String ?: "it is not in macOS's list"); dispatch_semaphore_signal(done); return; }
-        SCStreamConfiguration *c = [SCStreamConfiguration new]; c.width = wide; c.height = high; c.minimumFrameInterval = kCMTimeZero; c.queueDepth = 6; c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange; c.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_709_2; c.colorSpaceName = kCGColorSpaceSRGB; c.showsCursor = NO;
-        SCStream *s = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c delegate:taker]; [s addStreamOutput:taker type:SCStreamOutputTypeScreen sampleHandlerQueue:work error:nil];
-        [s startCaptureWithCompletionHandler:^(NSError *e2) { if (e2) fprintf(stderr, "farscreen: capture refused: %s\n", e2.localizedDescription.UTF8String); else { stream = s; ok = 1; } dispatch_semaphore_signal(done); }]; }];
-    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)); if (!ok) { far_stop(); return 0; }
+    for (id q in o) VTSessionSetProperty(v, (__bridge CFStringRef)q, (__bridge CFTypeRef)o[q]); VTCompressionSessionPrepareToEncodeFrames(v);
+    SCStreamConfiguration *c = [SCStreamConfiguration new]; c.width = w; c.height = h; c.minimumFrameInterval = kCMTimeZero; c.queueDepth = 6; c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange; c.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_709_2; c.colorSpaceName = kCGColorSpaceSRGB; c.showsCursor = NO;
+    SCStream *s = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c delegate:taker]; [s addStreamOutput:taker type:SCStreamOutputTypeScreen sampleHandlerQueue:work error:nil];
+    dispatch_sync(work, ^{ no_pictures(); chip = v; stream = s; target = of; owed = polish = 0; fresh = 1; put((FarPacket){ .kind = FAR_SCREEN, .seq = of, .key = hz, .width = w, .height = h }, NULL); });
+    __block int ok = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0); [s startCaptureWithCompletionHandler:^(NSError *e) { if (e) fprintf(stderr, "farscreen: capture refused: %s\n", e.localizedDescription.UTF8String); ok = !e; dispatch_semaphore_signal(done); }];
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)); return ok;
+}
+int32_t far_choose(uint32_t id) { @autoreleasepool { static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); if (!id && !screen) far_plug(cap_w, cap_h, 240); if (!id) id = screen; __block int ok = 0; uint32_t of = id;
+    // Never on the thread that called: a stream made on the main thread answers on the main thread, and that one is waiting here.
+    dispatch_semaphore_t done = dispatch_semaphore_create(0); dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ ok = of && aim(of); dispatch_semaphore_signal(done); }); dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER); tell_screens(1); pthread_mutex_unlock(&one); return ok; } }
+
+/// Small pictures of all screens, so that one can see what is where. Not again while the last ones are still being made.
+void far_shots(void) { @autoreleasepool {
+    static atomic_int busy_; if (atomic_exchange(&busy_, 1)) return; [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *x, NSError *e) {
+        dispatch_group_t g = dispatch_group_create(); for (SCDisplay *d in x.displays) {
+            uint32_t w, h, hz, id = d.displayID; pixels(id, &w, &h, &hz); if (!w || !h) continue; h = (uint32_t)(640.0 * h / w); w = 640; if (h > 1200) continue; SCStreamConfiguration *c = [SCStreamConfiguration new]; c.width = w; c.height = h; c.showsCursor = NO; c.colorSpaceName = kCGColorSpaceSRGB; dispatch_group_enter(g);
+            [SCScreenshotManager captureImageWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c completionHandler:^(CGImageRef im, NSError *e2) {
+                if (im) { size_t n = (size_t)w * h * 4; uint8_t *q = calloc(1, n); CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); CGContextRef t = CGBitmapContextCreate(q, w, h, 8, w * 4, rgb, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little); CGColorSpaceRelease(rgb); if (t) CGContextDrawImage(t, CGRectMake(0, 0, w, h), im); CGContextRelease(t); put((FarPacket){ .kind = FAR_SHOT, .seq = id, .size = (uint32_t)n, .width = w, .height = h }, q); }
+                dispatch_group_leave(g); }]; }
+        dispatch_group_notify(g, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ atomic_store(&busy_, 0); }); }]; } }
+
+int32_t far_start(uint32_t wide, uint32_t high, uint32_t mbit) { @autoreleasepool {
+    if (!work) work = dispatch_queue_create("far.work", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0)); cap_w = wide; cap_h = high; bits = mbit; if (!taker) taker = [FarOut new];
+    dispatch_sync(work, ^{ seq = shown = 0; busy = owed = polish = 0; fresh = 1; }); pthread_mutex_lock(&lock); over = 0; pthread_mutex_unlock(&lock);
+    CGDirectDisplayID any[12]; if (!far_choose(screen || !listed(any) ? 0 : CGMainDisplayID())) { far_stop(); return 0; }
     // macOS sends nothing while nothing changes: so what was left out for lack of room is made up for here, and a picture that has come to rest is sent twice more, which makes text sharp.
     beat = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, work); dispatch_source_set_timer(beat, DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC, 2 * NSEC_PER_MSEC); dispatch_source_set_event_handler(beat, ^{ if (owed || fresh) squeeze(); else if (polish && far_now() - changed > 150000) { polish--; squeeze(); } }); dispatch_resume(beat);
-    look = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_queue_create("far.pointer", 0)); dispatch_source_set_timer(look, DISPATCH_TIME_NOW, 33 * NSEC_PER_MSEC, 5 * NSEC_PER_MSEC); dispatch_source_set_event_handler(look, ^{ watch_pointer(); }); dispatch_resume(look);
+    look = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_queue_create("far.pointer", 0)); dispatch_source_set_timer(look, DISPATCH_TIME_NOW, 33 * NSEC_PER_MSEC, 5 * NSEC_PER_MSEC); __block int turn = 0; dispatch_source_set_event_handler(look, ^{ watch_pointer(); if (++turn % 30 == 0) tell_screens(0); }); dispatch_resume(look);
     return 1; } }
 void far_stop(void) { @autoreleasepool {
     pthread_mutex_lock(&lock); over = 1; Item *i = first; first = last = NULL; pthread_cond_broadcast(&more); pthread_mutex_unlock(&lock); while (i) { Item *n = i->next; free(i->data); free(i); i = n; }
-    if (!work) return; dispatch_async(work, ^{ if (stream) [stream stopCaptureWithCompletionHandler:nil]; stream = nil; if (beat) dispatch_source_cancel(beat); if (look) dispatch_source_cancel(look); beat = look = nil; if (chip) { VTCompressionSessionInvalidate(chip); CFRelease(chip); chip = NULL; } CVPixelBufferRelease(now_); now_ = NULL; }); } }
+    if (!work) return; dispatch_async(work, ^{ no_pictures(); if (beat) dispatch_source_cancel(beat); if (look) dispatch_source_cancel(look); beat = look = nil; }); } }
 void far_ack(uint32_t n) { if (work) dispatch_async(work, ^{ if ((int32_t)(n - shown) > 0 && (int32_t)(seq - n) >= 0) shown = n; if (owed) squeeze(); }); }
 void far_want_key(void) { if (work) dispatch_async(work, ^{ fresh = 1; }); }
 
@@ -123,7 +159,7 @@ void far_want_key(void) { if (work) dispatch_async(work, ^{ fresh = 1; }); }
 static CGEventSourceRef hand(void) { static CGEventSourceRef s; static dispatch_once_t o; dispatch_once(&o, ^{ s = CGEventSourceCreate(kCGEventSourceStateHIDSystemState); }); return s; }
 static CGPoint where;
 void far_mouse(uint32_t type, float x, float y, uint32_t button, uint32_t clicks, uint64_t flags) {
-    CGRect b = CGDisplayBounds(screen ? screen : CGMainDisplayID()); CGPoint p = { b.origin.x + fmin(fmax(x, 0), .99999) * b.size.width, b.origin.y + fmin(fmax(y, 0), .99999) * b.size.height };
+    CGRect b = CGDisplayBounds(target ? target : CGMainDisplayID()); CGPoint p = { b.origin.x + fmin(fmax(x, 0), .99999) * b.size.width, b.origin.y + fmin(fmax(y, 0), .99999) * b.size.height };
     CGEventRef e = CGEventCreateMouseEvent(hand(), type, p, button > 2 ? kCGMouseButtonCenter : button); if (!e) return; CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, lround(p.x - where.x)); CGEventSetIntegerValueField(e, kCGMouseEventDeltaY, lround(p.y - where.y)); CGEventSetIntegerValueField(e, kCGMouseEventButtonNumber, button); if (clicks) CGEventSetIntegerValueField(e, kCGMouseEventClickState, clicks);
     where = p; CGEventSetFlags(e, flags); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
 }

@@ -27,6 +27,8 @@ pub struct Hands {
     priv at_x: f32 = 0.0
     priv at_y: f32 = 0.0
     priv clicks: u32 = 0
+    /// Control or Option that is Command for the moment, because of Win+Space or Alt+Tab.
+    priv lent: u32 = 0
     priv rest_x: i32 = 0
     priv rest_y: i32 = 0
 }
@@ -95,8 +97,34 @@ priv fn Hands.wheel(mut h: Hands, dx0: i32, dy0: i32) needs { Fingers } {
 
 priv fn Hands.key(mut h: Hands, scan: u32, down: bool, again: bool) needs { Fingers } {
     let .Some(raw) = farscreen.keys.mac_code(scan) else { return }
-    let code = if h.pc { farscreen.keys.as_on_a_pc(raw) } else { raw }
+    if !h.pc { h.press(raw, down, again); return }
+    let code = farscreen.keys.as_on_a_pc(raw)
+    if h.lent != 0 {
+        if code == h.lent {
+            h.press(farscreen.keys.COMMAND, down, again)
+            if !down { h.lent = 0 }
+            return
+        }
+        // Win+Space is over, the next key with it means Control again. (Alt+Tab stays what it is until Alt is let go: arrows and Q work in it.)
+        if down && code != farscreen.keys.SPACE && farscreen.keys.modifier(code) is .None && !farscreen.keys.option(h.lent) { h.lend(0) }
+    } else if down && !h.down.contains(farscreen.keys.COMMAND) {
+        for c in h.down.clone() {
+            if (code == farscreen.keys.SPACE && farscreen.keys.control(c)) || (code == farscreen.keys.TAB && farscreen.keys.option(c)) { h.lend(c); break }
+        }
+    }
     h.press(code, down, again)
+}
+
+/// Lets go of a held modifier and holds Command instead; 0 goes back.
+priv fn Hands.lend(mut h: Hands, c: u32) needs { Fingers } {
+    if c == 0 {
+        h.press(farscreen.keys.COMMAND, false, false)
+        h.press(h.lent, true, false)
+    } else {
+        h.press(c, false, false)
+        h.press(farscreen.keys.COMMAND, true, false)
+    }
+    h.lent = c
 }
 
 priv fn Hands.press(mut h: Hands, code: u32, down: bool, again: bool) needs { Fingers } {
@@ -123,6 +151,7 @@ pub fn Hands.release(mut h: Hands) needs { Fingers } {
         h.press(c, false, false)
     }
     h.mods = 0
+    h.lent = 0
     h.rest_x = 0
     h.rest_y = 0
 }

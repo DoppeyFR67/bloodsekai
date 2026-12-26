@@ -6,6 +6,11 @@ namespace farscreen.keys
 pub struct Key { scan: u32, code: u32 }
 
 pub const CAPS: u32 = 0x39
+pub const SPACE: u32 = 0x31
+pub const TAB: u32 = 0x30
+pub const COMMAND: u32 = 0x37
+pub fn control(code: u32) -> bool { code == 0x3b || code == 0x3e }
+pub fn option(code: u32) -> bool { code == 0x3a || code == 0x3d }
 
 const TABLE: [Key; 120] = [
     Key { scan: 0x001e, code: 0x00 },  // A

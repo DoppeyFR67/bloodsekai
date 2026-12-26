@@ -12,10 +12,11 @@ Package {
             frameworks: ["AppKit", "CoreGraphics", "CoreMedia", "CoreVideo", "Foundation", "QuartzCore", "ScreenCaptureKit", "VideoToolbox"]
         }
         windows: Link {
-            c_sources: ["native/win.c"]
+            c_sources: ["native/win.c", "native/ui.cpp"]
             include_dirs: ["native"]
             c_flags: ["-O2"]
-            libs: ["user32", "gdi32", "ole32", "d3d11", "dxgi", "d3dcompiler", "mfplat", "mf", "mfuuid", "dxguid", "winmm"]
+            libs: ["user32", "gdi32", "ole32", "d3d11", "dxgi", "d3dcompiler", "mfplat", "mf", "mfuuid", "dxguid", "winmm", "d2d1", "dwrite", "dwmapi"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
         }
     }
 }

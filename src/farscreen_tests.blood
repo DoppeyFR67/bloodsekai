@@ -8,7 +8,7 @@ layer Written: farscreen.hands.Fingers needs { std.sys.Stdio } {
 }
 
 test "messages come back as they were" {
-    let all: Vec<farscreen.wire.Ask> = [.Move { x: 0.25, y: 1.0 }, .Button { n: 4, down: true, x: 0.0, y: 0.5 }, .Wheel { dx: -7, dy: 240 }, .Key { scan: 0xe04d, down: true, again: true }, .Release, .Ack { seq: 4000000000 }, .Ping { at: 123456789012345 }, .WantKey]
+    let all: Vec<farscreen.wire.Ask> = [.Move { x: 0.25, y: 1.0 }, .Button { n: 4, down: true, x: 0.0, y: 0.5 }, .Wheel { dx: -7, dy: 240 }, .Key { scan: 0xe04d, down: true, again: true }, .Release, .Ack { seq: 4000000000 }, .Ping { at: 123456789012345 }, .WantKey, .Choose { id: 7 }, .Shots, .Keys { pc: true }]
     for a in all {
         let b = std.bytes.Bytes.new()
         farscreen.wire.put_ask(mut b, a)
@@ -62,6 +62,49 @@ test "Ctrl of a PC is Command, and stays Ctrl if one wants that" {
         let _ = m.take(.Key { scan: 0x1d, down: true, again: false }, 0)
         assert news(mut read) == "k59 true 262144|"
     }
+}
+
+test "Win+Space is Spotlight, Alt+Tab changes the program, and the keys are themselves again afterwards" {
+    provide { std.sys.Stdio.Capture, Written } {
+        let read: u64 = 0
+        let h = farscreen.hands.Hands.new(true)
+        // Win (Control) held, Space: Command+Space. Then C with Win still held: Control+C.
+        key_to(mut h, 0xe05b, true)
+        let _ = news(mut read)
+        key_to(mut h, 0x39, true)
+        assert news(mut read) == "k59 false 0|k55 true 1048576|k49 true 1048576|"
+        key_to(mut h, 0x39, false)
+        let _ = news(mut read)
+        key_to(mut h, 0x2e, true)
+        assert news(mut read) == "k55 false 0|k59 true 262144|k8 true 262144|"
+        key_to(mut h, 0x2e, false)
+        key_to(mut h, 0xe05b, false)
+        assert !h.busy()
+        let _ = news(mut read)
+        key_to(mut h, 0x38, true)
+        key_to(mut h, 0x0f, true)
+        key_to(mut h, 0x0f, false)
+        key_to(mut h, 0x0f, true)
+        key_to(mut h, 0x0f, false)
+        key_to(mut h, 0x38, false)
+        assert news(mut read) == "k58 true 524288|k58 false 0|k55 true 1048576|k48 true 1048576|k48 false 1048576|k48 true 1048576|k48 false 1048576|k55 false 0|"
+        assert !h.busy()
+    }
+}
+
+priv fn key_to(mut h: farscreen.hands.Hands, scan: u32, down: bool) needs { farscreen.hands.Fingers } { let _ = h.take(.Key { scan, down, again: false }, 0) }
+
+test "the list of screens, whole and cut off" {
+    let b = std.bytes.Bytes.new()
+    for (id, name) in [(2u32, "PG32UCDP"), (7u32, "Zweiter")] {
+        for v in [id, 3840u32, 2160u32, 240u32, 1u32] { b.push_u32_le(v) }
+        b.push_byte(name.len().to_u8())
+        b.push_bytes(std.bytes.of_str(name).view_of())
+    }
+    let all = farscreen.wire.read_screens(b.view_of())
+    assert all.len() == 2 && all[0].name == "PG32UCDP" && all[1].id == 7 && all[1].hz == 240
+    assert farscreen.wire.read_screens(b.view_range(0, b.len() - 1)).len() == 1
+    assert farscreen.wire.read_screens(b.view_range(0, 5)).len() == 0
 }
 
 test "when the PC goes nothing stays pressed" {
@@ -149,6 +192,6 @@ test "both with the key understand each other, others get nothing" {
 
 test "words of serve" {
     let .Some(w) = farscreen.serve.wish(["1440p", "hz=999", "mbit=80", "mac-keys"]) else { assert false; return }
-    assert w.wide == 2560 && w.hz == 240 && w.mbit == 80 && !w.pc && w.plug
+    assert w.wide == 2560 && w.hz == 240 && w.mbit == 80 && !w.pc && !w.plug
     assert farscreen.serve.wish(["bogus"]) is .None
 }

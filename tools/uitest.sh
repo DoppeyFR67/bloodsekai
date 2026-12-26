@@ -1,0 +1,6 @@
+#!/bin/zsh
+# uitest.sh steps.ps1 : runs the steps on the PC's desktop, brings the pictures back
+S=${0:a:h}; O="-o BatchMode=yes"; scp -q -o BatchMode=yes $S/uitest.ps1 pc:K:/farscreen/build/ui.ps1; scp -q -o BatchMode=yes $1 pc:K:/farscreen/build/steps.ps1
+ssh -o BatchMode=yes pc 'del /q K:\farscreen\build\end.txt 2>nul & schtasks /create /tn FarscreenTry /sc once /st 00:00 /it /f /tr "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File K:\farscreen\build\ui.ps1" >nul 2>&1 & schtasks /run /tn FarscreenTry >nul'
+for i in {1..40}; do sleep 1; r=$(ssh -o BatchMode=yes pc 'type K:\farscreen\build\end.txt 2>nul'); [[ "$r" == *clos* ]] && break; done
+echo "$r"; ssh -o BatchMode=yes pc 'schtasks /delete /tn FarscreenTry /f >nul & type K:\farscreen\build\look.log' | uniq -c | tail -${2:-25}; P=$S/../build/pics; rm -rf $P; mkdir -p $P; scp -q -o BatchMode=yes 'pc:K:/farscreen/build/*.png' $P/; ls $P

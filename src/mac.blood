@@ -21,6 +21,8 @@ pub shareable extern service Mac {
     fn plug(wide: u32, high: u32, hz: u32) -> u32 = "far_plug"
     fn unplug() = "far_unplug"
     fn start(wide: u32, high: u32, mbit: u32) -> i32 = "far_start"
+    fn choose(id: u32) -> i32 = "far_choose"
+    fn shots() = "far_shots"
     fn stop() = "far_stop"
     fn next(mut out: [u8], mut p: Packet, wait_ms: u32) -> i32 = "far_next"
     fn ack(seq: u32) = "far_ack"

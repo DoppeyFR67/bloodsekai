@@ -10,6 +10,8 @@ pub const HELLO: u8 = 1
 pub const FRAME: u8 = 2
 pub const CURSOR: u8 = 3
 pub const PONG: u8 = 4
+pub const SCREENS: u8 = 5
+pub const SHOT: u8 = 6
 pub const MOVE: u8 = 16
 pub const BUTTON: u8 = 17
 pub const WHEEL: u8 = 18
@@ -18,6 +20,9 @@ pub const RELEASE: u8 = 20
 pub const ACK: u8 = 21
 pub const PING: u8 = 22
 pub const WANT_KEY: u8 = 23
+pub const CHOOSE: u8 = 24
+pub const SHOTS: u8 = 25
+pub const KEYS: u8 = 26
 
 /// From the PC to the Mac.
 @derive(Copy, Eq, Show)
@@ -34,6 +39,29 @@ pub enum Ask {
     Ack { seq: u32 }
     Ping { at: u64 }
     WantKey
+    /// Show this screen of the Mac; 0 is an extra one, only for us.
+    Choose { id: u32 }
+    /// A small picture of every screen, please.
+    Shots
+    /// Ctrl is Command, as one is used to on a PC, or every key what stands in its place on a Mac.
+    Keys { pc: bool }
+}
+
+/// One of the Mac's screens.
+@derive(Eq, Show)
+pub struct Screen { pub id: u32, pub wide: u32, pub high: u32, pub hz: u32, pub marks: u32, pub name: str }
+
+/// The list that mac.m writes (without the byte before it). What is cut off is left out.
+pub fn read_screens(m: [u8]) -> Vec<Screen> {
+    let all: Vec<Screen> = []
+    let i: u64 = 0
+    while i + 21 <= m.len {
+        let n = m[i + 20].to_u64()
+        if i + 21 + n > m.len { break }
+        all.push(Screen { id: u32_at(m, i), wide: u32_at(m, i + 4), high: u32_at(m, i + 8), hz: u32_at(m, i + 12), marks: u32_at(m, i + 16), name: std.text.from_utf8_lossy(m[i + 21..i + 21 + n]) })
+        i += 21 + n
+    }
+    all
 }
 
 pub fn put_ask(mut b: std.bytes.Bytes, a: Ask) {
@@ -46,6 +74,9 @@ pub fn put_ask(mut b: std.bytes.Bytes, a: Ask) {
         .Ack { seq } => { b.push_byte(ACK); b.push_u32_le(seq) }
         .Ping { at } => { b.push_byte(PING); b.push_u64_le(at) }
         .WantKey => { b.push_byte(WANT_KEY) }
+        .Choose { id } => { b.push_byte(CHOOSE); b.push_u32_le(id) }
+        .Shots => { b.push_byte(SHOTS) }
+        .Keys { pc } => { b.push_byte(KEYS); b.push_byte(if pc { 1 } else { 0 }) }
     }
 }
 
@@ -59,7 +90,7 @@ priv fn part(m: [u8], i: u64) -> Option<f32> {
 /// None for anything that is not exactly one of ours.
 pub fn read_ask(m: [u8]) -> Option<Ask> {
     if m.len == 0 { return .None }
-    let long: u64 = match m[0] { MOVE => 9, BUTTON => 11, WHEEL => 9, KEY => 7, RELEASE => 1, ACK => 5, PING => 9, WANT_KEY => 1, _ => 0 }
+    let long: u64 = match m[0] { MOVE => 9, BUTTON => 11, WHEEL => 9, KEY => 7, RELEASE => 1, ACK => 5, PING => 9, WANT_KEY => 1, CHOOSE => 5, SHOTS => 1, KEYS => 2, _ => 0 }
     if m.len != long { return .None }
     match m[0] {
         MOVE => { let .Some(x) = part(m, 1) else { return .None }; let .Some(y) = part(m, 5) else { return .None }; .Some(.Move { x, y }) }
@@ -69,6 +100,9 @@ pub fn read_ask(m: [u8]) -> Option<Ask> {
         RELEASE => .Some(.Release)
         ACK => .Some(.Ack { seq: u32_at(m, 1) })
         PING => .Some(.Ping { at: u64_at(m, 1) })
+        CHOOSE => .Some(.Choose { id: u32_at(m, 1) })
+        SHOTS => .Some(.Shots)
+        KEYS => .Some(.Keys { pc: m[1] != 0 })
         _ => .Some(.WantKey)
     }
 }
