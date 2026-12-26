@@ -2,18 +2,19 @@
 ///
 ///   farscreen pair                 makes the key both sides need
 ///   farscreen allow                lets macOS ask whether this program may see the screen and use mouse and keys
-///   farscreen serve [words]        waits for the PC. Words:  4k (usual) | 1440p | 1080p    hz=240    mbit=150    port=47910
+///   farscreen serve [words]        waits for the PC. Words:  4k (usual) | 1440p | 1080p    smooth    hz=240    mbit=150    port=47910
 ///                                  own (begin with an extra screen, only for the PC)    mac-keys (Ctrl stays Ctrl, until the PC says otherwise)    local (only this Mac may connect)
 ///                                  told (say what mouse and keys would do instead of doing it)
 namespace farscreen.serve
 
 @derive(Copy)
-pub struct Wish { wide: u32 = 3840, high: u32 = 2160, hz: u32 = 240, mbit: u32 = 150, port: u16 = 47910, plug: bool = false, pc: bool = true, near: bool = false, told: bool = false }
+pub struct Wish { wide: u32 = 3840, high: u32 = 2160, hz: u32 = 240, mbit: u32 = 150, port: u16 = 47910, plug: bool = false, pc: bool = true, near: bool = false, told: bool = false, smooth: bool = false }
 
 pub fn wish(args: [str]) -> Option<Wish> {
     let w = Wish {}
     for a in args {
         if a == "4k" { w.wide = 3840; w.high = 2160 } else if a == "1440p" { w.wide = 2560; w.high = 1440 } else if a == "1080p" { w.wide = 1920; w.high = 1080 }
+        else if a == "smooth" { w.smooth = true }
         else if a == "own" { w.plug = true } else if a == "mac-keys" { w.pc = false } else if a == "local" { w.near = true } else if a == "told" { w.told = true }
         else if a.starts_with("hz=") { w.hz = std.num.clamp(std.text.parse_u64(a[3..a.len()]) ?? 240, 24, 240).to_u32() }
         else if a.starts_with("mbit=") { w.mbit = std.num.clamp(std.text.parse_u64(a[5..a.len()]) ?? 150, 5, 600).to_u32() }
@@ -74,7 +75,9 @@ priv fn take(fd: std.os.Fd, ends: farscreen.link.Ends, w: Wish) needs { std.sys.
 priv fn guest(fd: std.os.Fd, secret: [u8], w: Wish) needs { std.sys.Net, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, farscreen.mac.Mac, farscreen.hands.Fingers } {
     let ends = with_timeout(std.time.seconds(5)) { farscreen.link.answer(fd, secret)? } catch { _ => { std.sys.Stdio.eprintln("somebody without our key was sent away"); return } }
     if w.plug && farscreen.mac.Mac.plug(w.wide, w.high, w.hz) == 0 { std.sys.Stdio.eprintln("macOS did not give us a screen of our own, so the main one is shown") }
-    if farscreen.mac.Mac.start(w.wide, w.high, w.mbit) == 1 {
+    // (Smooth: the screens stay as they are, only the pictures of them are smaller. The video chip then has time for 240 a second.)
+    let (wide, high) = if w.smooth { (std.num.min(w.wide, 3200), std.num.min(w.high, 1800)) } else { (w.wide, w.high) }
+    if farscreen.mac.Mac.start(wide, high, w.mbit) == 1 {
         std.sys.Stdio.eprintln("the PC is here")
         scope {
             let t = fork { give(fd, ends) }
@@ -99,7 +102,7 @@ priv fn wait(secret: [u8], w: Wish) needs { std.sys.Net, std.sys.Random, std.sys
     }
 }
 
-const USAGE: str = "farscreen pair | allow | serve [4k|1440p|1080p] [hz=240] [mbit=150] [port=47910] [own] [mac-keys] [local] [told]"
+const USAGE: str = "farscreen pair | allow | serve [4k|1440p|1080p] [smooth] [hz=240] [mbit=150] [port=47910] [own] [mac-keys] [local] [told]"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, farscreen.mac.Mac, std.tasks.PoolTasks } {

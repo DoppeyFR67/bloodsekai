@@ -193,5 +193,7 @@ test "both with the key understand each other, others get nothing" {
 test "words of serve" {
     let .Some(w) = farscreen.serve.wish(["1440p", "hz=999", "mbit=80", "mac-keys"]) else { assert false; return }
     assert w.wide == 2560 && w.hz == 240 && w.mbit == 80 && !w.pc && !w.plug
+    let .Some(s) = farscreen.serve.wish(["smooth"]) else { assert false; return }
+    assert s.smooth && s.wide == 3840 && !w.smooth
     assert farscreen.serve.wish(["bogus"]) is .None
 }

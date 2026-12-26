@@ -91,14 +91,14 @@ static void squeeze(void) {
     dispatch_async(work, ^{ if (s != stream) return; uint32_t was = target; dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ usleep(500000); if (was == CGMainDisplayID() || !far_choose(CGMainDisplayID())) far_stop(); }); });
 }
 @end
-static FarOut *taker; static uint32_t cap_w, cap_h, bits;
+static FarOut *taker; static uint32_t cap_w, cap_h, bits; static _Atomic uint32_t vid_w;
 
 // The pointer is drawn by the other side, so it never lags behind the hand. It only has to know what it looks like.
 static void watch_pointer(void) { @autoreleasepool {
-    static uint64_t was; static int turn; NSCursor *c = [NSCursor currentSystemCursor]; if (!c || c.image.size.width < 1) return; NSSize z = c.image.size; int w = MIN(256, (int)ceil(z.width * 2)), h = MIN(256, (int)ceil(z.height * 2)); size_t n = (size_t)w * h * 4; uint8_t *q = calloc(1, n);
+    static uint64_t was; static int turn; NSCursor *c = [NSCursor currentSystemCursor]; if (!c || c.image.size.width < 1) return; NSSize z = c.image.size; double across = CGDisplayBounds(target ? target : CGMainDisplayID()).size.width, k = across > 0 && vid_w ? vid_w / across : 2; /* pixels of the picture for one point of the screen: usually 2 */ int w = MAX(1, MIN(256, (int)ceil(z.width * k))), h = MAX(1, MIN(256, (int)ceil(z.height * k))); size_t n = (size_t)w * h * 4; uint8_t *q = calloc(1, n);
     CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); CGContextRef g = CGBitmapContextCreate(q, w, h, 8, w * 4, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast); CGColorSpaceRelease(rgb); NSRect r = NSMakeRect(0, 0, w, h); CGImageRef im = [c.image CGImageForProposedRect:&r context:nil hints:nil]; if (g && im) CGContextDrawImage(g, CGRectMake(0, 0, w, h), im); CGContextRelease(g);
     uint64_t sum = 1469598103934665603ull ^ (uint64_t)(w * 4096 + h); for (size_t i = 0; i < n; i++) sum = (sum ^ q[i]) * 1099511628211ull; if (sum == was && turn++ % 300) { free(q); return; } was = sum;
-    put((FarPacket){ .kind = FAR_CURSOR, .size = (uint32_t)n, .width = w, .height = h, .hot_x = (int)(c.hotSpot.x * 2), .hot_y = (int)(c.hotSpot.y * 2) }, q); } }
+    put((FarPacket){ .kind = FAR_CURSOR, .size = (uint32_t)n, .width = w, .height = h, .hot_x = (int)(c.hotSpot.x * k), .hot_y = (int)(c.hotSpot.y * k) }, q); } }
 
 /// The Mac's screens from left to right. Every one: number, width, height, Hz, marks (1 the main one, 2 ours), then its name with one byte before it that says how long.
 static int listed(CGDirectDisplayID *id) { uint32_t n = 0; if (CGGetActiveDisplayList(12, id, &n)) return 0; for (uint32_t i = 1; i < n; i++) for (uint32_t j = i; j && CGDisplayBounds(id[j]).origin.x < CGDisplayBounds(id[j - 1]).origin.x; j--) { uint32_t t = id[j]; id[j] = id[j - 1]; id[j - 1] = t; } return (int)n; }
@@ -127,11 +127,11 @@ static int aim(uint32_t of) {
     VTSessionSetProperty(v, CFSTR("SpatialAdaptiveQPLevel"), (__bridge CFTypeRef)@0); VTCompressionSessionPrepareToEncodeFrames(v);
     SCStreamConfiguration *c = [SCStreamConfiguration new]; c.width = w; c.height = h; c.minimumFrameInterval = kCMTimeZero; c.queueDepth = 6; c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange; c.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_709_2; c.colorSpaceName = kCGColorSpaceSRGB; c.showsCursor = NO;
     SCStream *s = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c delegate:taker]; [s addStreamOutput:taker type:SCStreamOutputTypeScreen sampleHandlerQueue:work error:nil];
-    dispatch_sync(work, ^{ no_pictures(); chip = v; stream = s; target = of; owed = polish = 0; fresh = 1; put((FarPacket){ .kind = FAR_SCREEN, .seq = of, .key = hz, .width = w, .height = h }, NULL); });
+    dispatch_sync(work, ^{ no_pictures(); chip = v; stream = s; target = of; vid_w = w; owed = polish = 0; fresh = 1; put((FarPacket){ .kind = FAR_SCREEN, .seq = of, .key = hz, .width = w, .height = h }, NULL); });
     __block int ok = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0); [s startCaptureWithCompletionHandler:^(NSError *e) { if (e) fprintf(stderr, "farscreen: capture refused: %s\n", e.localizedDescription.UTF8String); ok = !e; dispatch_semaphore_signal(done); }];
     dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)); return ok;
 }
-int32_t far_choose(uint32_t id) { @autoreleasepool { static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); if (!id && !screen) far_plug(cap_w, cap_h, 240); if (!id) id = screen; __block int ok = 0; uint32_t of = id;
+int32_t far_choose(uint32_t id) { @autoreleasepool { static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); if (!id && !screen) { int small = cap_w == 3200 && cap_h == 1800; /* (smooth: the screen itself stays 4K) */ far_plug(small ? 3840 : cap_w, small ? 2160 : cap_h, 240); } if (!id) id = screen; __block int ok = 0; uint32_t of = id;
     // Never on the thread that called: a stream made on the main thread answers on the main thread, and that one is waiting here.
     dispatch_semaphore_t done = dispatch_semaphore_create(0); dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ ok = of && aim(of); dispatch_semaphore_signal(done); }); dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER); tell_screens(1); pthread_mutex_unlock(&one); return ok; } }
 

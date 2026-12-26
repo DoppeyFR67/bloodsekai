@@ -8,7 +8,7 @@ See the Mac on the Windows PC and use it with the PC's mouse and keyboard, in 4K
     blood build farscreen.serve.main -o build/farscreen
     build/farscreen pair      # once: makes ~/.config/farscreen/key
     build/farscreen allow     # once: Screen Recording and Accessibility, for the program that starts it
-    build/farscreen serve     # words: 4k 1440p 1080p hz=240 mbit=150 port=47910 own mac-keys local told
+    build/farscreen serve     # words: 4k 1440p 1080p smooth hz=240 mbit=150 port=47910 own mac-keys local told
 
 **Farscreen.app** (`app/build.sh` builds it, signs it and puts it into `~/Applications`) sits in the menu bar, runs `serve`, starts it again when it ends, and starts with the Mac (Start at Login in its menu). It has to be on the inner disk: nothing on the Seagate can start at login. It needs Screen Recording and Accessibility once; always sign it with the same identity, or macOS asks again. Its log: `~/Library/Logs/Farscreen.log`. Only one server can have the port: turn the app off in its menu before starting `serve` by hand.
 
@@ -40,7 +40,10 @@ Keys: Ctrl is Command, the Windows key is Control, **Win+Space is Spotlight, Alt
 
 - The difference: Apple's "low latency rate control" is off. Two pictures in the chip at once is best (three: slower and later).
 - 27 December: `SpatialAdaptiveQPLevel` 0 makes the chip about 6 % faster at the same sharpness (encoder alone, 4K: 228 to 236 fps for 184 to 213). Whole path, measured while a PC was connected and took its part of the chip, best second: 162 and 200 for 158 and 136. Not yet measured on the PC.
-- Tried and no faster: the picture in 2 halves or 4 strips, H.264 (a third of the speed or so), three or four pictures at once, compressed input, every `ThroughputMode` and `MotionEstimationSearchMode`, `RealTime` off. No AV1 encoder on the M6. 3200x1800 has room to spare (240 fps even with the chip shared).
+- **Smoother** (`serve smooth`, or the menu of Farscreen.app; off by default): the screens stay 4K, the pictures of them are 3200x1800, a little softer. Whole path at the worst moment, the graphics chip busy with something else and a PC connected: old 108 and 147 fps, now 165 and 172, smoother 184 and 186.
+- Measured stage by stage: capture 238 fps, copying next to nothing, every wait is for the video chip. In 4K there is nothing left to gain but fewer pixels.
+- `build/probe` only says something when a picture comes: keep the pattern moving longer than the probe runs, or the Mac hangs up after five seconds.
+- Tried and no faster: the picture in 2 halves or 4 strips, H.264 (a third of the speed or so), three or four pictures at once, compressed input, every `ThroughputMode` and `MotionEstimationSearchMode`, `RealTime` off, temporal layers, slices, coarser pictures (`MinAllowedFrameQP`), `Priority`. No AV1 encoder on the M6. 3200x1800 has room to spare (240 fps even with the chip shared).
 - The hardest pictures need about 200 Mbit/s, whatever `mbit` says: the chip does not go lower. Its hard limit (`DataRateLimits`) costs a third of the speed.
 - On a slow network there are fewer pictures, not late ones (`full` in `native/mac.m`). A cable at the Mac would make it steadier.
 

@@ -4,7 +4,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 typedef NS_ENUM(int, How) { Starting, NoScreen, NoHands, Taken, NoKey, Waiting, Here, Off };
 @interface Host : NSObject <NSApplicationDelegate, NSMenuDelegate> @end
-@implementation Host { NSStatusItem *item; NSTask *task; NSMutableData *rest; How how; BOOL hands, off, asked; id<NSObject> awake; NSFileHandle *log; }
+@implementation Host { NSStatusItem *item; NSTask *task; NSMutableData *rest; How how; BOOL hands, off, asked, soon; id<NSObject> awake; NSFileHandle *log; }
 - (void)write:(NSString *)s { static NSDateFormatter *f; if (!f) { f = [NSDateFormatter new]; f.dateFormat = @"yyyy-MM-dd HH:mm:ss"; } [log writeData:[[NSString stringWithFormat:@"%@  %@\n", [f stringFromDate:NSDate.date], s] dataUsingEncoding:NSUTF8StringEncoding] error:nil]; }
 - (NSString *)words { switch (how) { case Starting: return @"Starting"; case NoScreen: return @"Needs permission to see the screen"; case NoHands: return @"Needs permission for mouse and keyboard"; case Taken: return @"Another Farscreen is already running"; case NoKey: return @"The key is missing"; case Waiting: return @"Ready for your PC"; case Here: return hands ? @"Your PC is connected" : @"Your PC is connected, but can only watch"; case Off: return @"Turned off"; } }
 - (void)set:(How)h {
@@ -17,9 +17,9 @@ typedef NS_ENUM(int, How) { Starting, NoScreen, NoHands, Taken, NoKey, Waiting, 
     else if ([l hasPrefix:@"waiting for the PC"] || [l hasPrefix:@"the PC has gone"]) [self set:hands ? Waiting : NoHands]; else if ([l hasPrefix:@"the PC is here"]) [self set:Here]; else [self write:[@"  " stringByAppendingString:l]];
 }
 - (void)start {
-    if (off || task) return; hands = YES; rest = [NSMutableData data]; NSTask *t = [NSTask new]; t.executableURL = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers/farscreen-serve"]; t.arguments = @[ @"serve" ]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; e[@"FARSCREEN_CHILD"] = @"1"; t.environment = e;
+    if (off || task) return; hands = YES; rest = [NSMutableData data]; NSTask *t = [NSTask new]; t.executableURL = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers/farscreen-serve"]; t.arguments = [NSUserDefaults.standardUserDefaults boolForKey:@"smooth"] ? @[ @"serve", @"smooth" ] : @[ @"serve" ]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; e[@"FARSCREEN_CHILD"] = @"1"; t.environment = e;
     NSPipe *p = [NSPipe pipe]; t.standardError = p; t.standardOutput = p; p.fileHandleForReading.readabilityHandler = ^(NSFileHandle *f) { NSData *d = f.availableData; if (!d.length) { f.readabilityHandler = nil; return; } dispatch_async(dispatch_get_main_queue(), ^{ if (self->task != t) return; [self->rest appendData:d]; for (;;) { NSRange r = [self->rest rangeOfData:[NSData dataWithBytes:"\n" length:1] options:0 range:NSMakeRange(0, self->rest.length)]; if (r.location == NSNotFound) break; NSString *l = [[NSString alloc] initWithData:[self->rest subdataWithRange:NSMakeRange(0, r.location)] encoding:NSUTF8StringEncoding]; [self->rest replaceBytesInRange:NSMakeRange(0, r.location + 1) withBytes:NULL length:0]; if (l.length) [self heard:l]; } }); };
-    t.terminationHandler = ^(NSTask *x) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 5), dispatch_get_main_queue(), ^{ if (self->task != x) return; self->task = nil; if (self->off) { [self set:Off]; return; } if (self->how == Here || self->how == Waiting || self->how == NoHands) { [self write:[NSString stringWithFormat:@"the server ended (%d), it starts again", x.terminationStatus]]; [self set:Starting]; } dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self start]; }); }); };
+    t.terminationHandler = ^(NSTask *x) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 5), dispatch_get_main_queue(), ^{ if (self->task != x) return; self->task = nil; if (self->off) { [self set:Off]; return; } if (self->how == Here || self->how == Waiting || self->how == NoHands) { [self write:[NSString stringWithFormat:@"the server ended (%d), it starts again", x.terminationStatus]]; [self set:Starting]; } int64_t wait = self->soon ? 0 : 3; self->soon = NO; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self start]; }); }); };
     NSError *err; task = t; if (![t launchAndReturnError:&err]) { [self write:err.localizedDescription]; task = nil; }
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
@@ -34,12 +34,14 @@ typedef NS_ENUM(int, How) { Starting, NoScreen, NoHands, Taken, NoKey, Waiting, 
 - (void)menuNeedsUpdate:(NSMenu *)m {
     [m removeAllItems]; [m addItemWithTitle:self.words action:nil keyEquivalent:@""]; NSMenuItem *(^add)(NSString *, SEL) = ^(NSString *t, SEL s) { NSMenuItem *i = [m addItemWithTitle:t action:s keyEquivalent:@""]; i.target = self; return i; };
     if (how == NoScreen) add(@"Allow Screen Recording…", @selector(allowScreen)); if (!hands) add(@"Allow Mouse and Keyboard…", @selector(allowHands)); [m addItem:NSMenuItem.separatorItem];
-    add(off ? @"Turn On" : @"Turn Off", @selector(toggle)); add(@"Start at Login", @selector(login)).state = SMAppService.mainAppService.status == SMAppServiceStatusEnabled; add(@"Show Log", @selector(showLog)); [m addItem:NSMenuItem.separatorItem]; add(@"Quit Farscreen", @selector(quit));
+    add(off ? @"Turn On" : @"Turn Off", @selector(toggle)); add(@"Smoother: up to 240 fps, Slightly Softer", @selector(smooth)).state = [NSUserDefaults.standardUserDefaults boolForKey:@"smooth"]; add(@"Start at Login", @selector(login)).state = SMAppService.mainAppService.status == SMAppServiceStatusEnabled; add(@"Show Log", @selector(showLog)); [m addItem:NSMenuItem.separatorItem]; add(@"Quit Farscreen", @selector(quit));
 }
 - (void)open:(NSString *)s { [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:s]]; }
 - (void)allowScreen { CGRequestScreenCaptureAccess(); [self open:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"]; }
 - (void)allowHands { CGRequestPostEventAccess(); [self open:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]; }
 - (void)toggle { off = !off; if (off) { if (task) [task terminate]; else [self set:Off]; } else { [self set:Starting]; [self start]; } }
+/// The PC is gone for a moment and comes back by itself.
+- (void)smooth { NSUserDefaults *d = NSUserDefaults.standardUserDefaults; BOOL on = ![d boolForKey:@"smooth"]; [d setBool:on forKey:@"smooth"]; [self write:on ? @"smoother: 3200x1800" : @"sharpest: 4K"]; if (task) { soon = YES; [task terminate]; } }
 - (void)login { SMAppService *s = SMAppService.mainAppService; NSError *e; if (s.status == SMAppServiceStatusEnabled) [s unregisterAndReturnError:&e]; else if (![s registerAndReturnError:&e]) [SMAppService openSystemSettingsLoginItems]; if (e) [self write:e.localizedDescription]; }
 - (void)showLog { [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/Farscreen.log"]]]; }
 - (void)quit { [NSApp terminate:nil]; }
