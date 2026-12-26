@@ -1,0 +1,128 @@
+/// farscreen on the Mac.
+///
+///   farscreen pair                 makes the key both sides need
+///   farscreen allow                lets macOS ask whether this program may see the screen and use mouse and keys
+///   farscreen serve [words]        waits for the PC. Words:  4k (usual) | 1440p | 1080p    hz=240    mbit=150    port=47910
+///                                  here (show the Mac's screen as it is, plug in none)    mac-keys (Ctrl stays Ctrl)    local (only this Mac may connect)
+///                                  told (say what mouse and keys would do instead of doing it)
+namespace farscreen.serve
+
+@derive(Copy)
+pub struct Wish { wide: u32 = 3840, high: u32 = 2160, hz: u32 = 240, mbit: u32 = 150, port: u16 = 47910, plug: bool = true, pc: bool = true, near: bool = false, told: bool = false }
+
+pub fn wish(args: [str]) -> Option<Wish> {
+    let w = Wish {}
+    for a in args {
+        if a == "4k" { w.wide = 3840; w.high = 2160 } else if a == "1440p" { w.wide = 2560; w.high = 1440 } else if a == "1080p" { w.wide = 1920; w.high = 1080 }
+        else if a == "here" { w.plug = false } else if a == "mac-keys" { w.pc = false } else if a == "local" { w.near = true } else if a == "told" { w.told = true }
+        else if a.starts_with("hz=") { w.hz = std.num.clamp(std.text.parse_u64(a[3..a.len()]) ?? 240, 24, 240).to_u32() }
+        else if a.starts_with("mbit=") { w.mbit = std.num.clamp(std.text.parse_u64(a[5..a.len()]) ?? 150, 5, 600).to_u32() }
+        else if a.starts_with("port=") { w.port = std.num.clamp(std.text.parse_u64(a[5..a.len()]) ?? 47910, 1024, 65535).to_u16() }
+        else { return .None }
+    }
+    .Some(w)
+}
+
+/// Pictures, pointers and echoes, until the Mac has no more of them or the PC is gone.
+priv fn give(fd: std.os.Fd, ends: farscreen.link.Ends, w: Wish) needs { std.sys.Net, farscreen.mac.Mac } {
+    let out = ends.out() catch { _ => { farscreen.mac.Mac.stop(); return } }
+    let room: Vec<u8> = Vec.filled<u8>(farscreen.wire.LONGEST - 64, 0)
+    let m = std.bytes.Bytes.new()
+    let p = farscreen.mac.Packet {}
+    m.push_byte(farscreen.wire.HELLO)
+    m.push_u32_le(w.wide)
+    m.push_u32_le(w.high)
+    m.push_u32_le(w.hz)
+    out.send(fd, m.view_of()) catch { _ => { farscreen.mac.Mac.stop(); return } }
+    while true {
+        let r = farscreen.mac.Mac.next(mut room.slice_mut(0, room.len()), mut p, 1000)
+        if r < 0 { break }
+        if r == 0 { continue }
+        m.clear()
+        match p.kind {
+            1 => { m.push_byte(farscreen.wire.FRAME); m.push_byte(p.key.to_u8()); m.push_u32_le(p.seq); m.push_u64_le(p.at) }
+            2 => { m.push_byte(farscreen.wire.CURSOR); m.push_u32_le(p.width); m.push_u32_le(p.height); m.push_u32_le(p.hot_x.to_u32()); m.push_u32_le(p.hot_y.to_u32()) }
+            _ => { m.push_byte(farscreen.wire.PONG); m.push_u64_le(p.at); m.push_u64_le(farscreen.mac.Mac.now()) }
+        }
+        m.push_bytes(room.view_of()[0..p.size.to_u64()])
+        out.send(fd, m.view_of()) catch { _ => { break } }
+    }
+    farscreen.mac.Mac.stop()
+}
+
+/// Mouse, keys and what the PC has shown. Ends when the PC is gone or has been silent for five seconds (it says something every second).
+priv fn take(fd: std.os.Fd, ends: farscreen.link.Ends, w: Wish) needs { std.sys.Net, std.tasks.Tasks, farscreen.mac.Mac, farscreen.hands.Fingers } {
+    let from_ = ends.back() catch { _ => { farscreen.mac.Mac.stop(); return } }
+    let h = farscreen.hands.Hands.new(w.pc)
+    while true {
+        let ok = try { from_.next_within(fd, std.time.seconds(5))?; true } catch { _ => false }
+        if !ok { break }
+        let .Some(a) = farscreen.wire.read_ask(from_.plain.view_of()) else { break }
+        if h.take(a, farscreen.mac.Mac.now()) { continue }
+        match a {
+            .Ack { seq } => { farscreen.mac.Mac.ack(seq) }
+            .Ping { at } => { farscreen.mac.Mac.pong(at) }
+            .WantKey => { farscreen.mac.Mac.want_key() }
+            _ => {}
+        }
+    }
+    h.release()
+    farscreen.mac.Mac.stop()
+}
+
+priv fn guest(fd: std.os.Fd, secret: [u8], w: Wish) needs { std.sys.Net, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, farscreen.mac.Mac, farscreen.hands.Fingers } {
+    let ends = with_timeout(std.time.seconds(5)) { farscreen.link.answer(fd, secret)? } catch { _ => { std.sys.Stdio.eprintln("somebody without our key was sent away"); return } }
+    if w.plug && farscreen.mac.Mac.plug(w.wide, w.high, w.hz) == 0 { std.sys.Stdio.eprintln("macOS did not give us a screen of our own, so the one that is there is shown") }
+    if farscreen.mac.Mac.start(w.wide, w.high, w.mbit) == 1 {
+        std.sys.Stdio.eprintln("the PC is here")
+        scope {
+            let t = fork { give(fd, ends, w) }
+            take(fd, ends, w)
+            std.sys.Net.shutdown_write(fd) catch { _ => {} }
+            t.join_ok()
+        }
+        std.sys.Stdio.eprintln("the PC has gone")
+    }
+    farscreen.mac.Mac.unplug()
+}
+
+priv fn wait(secret: [u8], w: Wish) needs { std.sys.Net, std.sys.Random, std.sys.Stdio, std.sys.Clock, std.tasks.Tasks, farscreen.mac.Mac, farscreen.hands.Fingers } fails { std.sys.IoError } {
+    let at = if w.near { std.sys.SocketAddr.localhost(w.port) } else { std.sys.SocketAddr.unspecified(w.port) }
+    let door = std.sys.Net.listen(at, std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move door)
+    std.sys.Stdio.eprintln("waiting for the PC on port ${w.port}")
+    while true {
+        let fd = std.sys.Net.accept(door) catch { _ => { std.sys.Clock.sleep(std.time.millis(200)); continue } }
+        guest(fd, secret, w)
+        std.sys.Net.close_quiet(move fd)
+    }
+}
+
+const USAGE: str = "farscreen pair | allow | serve [4k|1440p|1080p] [hz=240] [mbit=150] [port=47910] [here] [mac-keys] [local] [told]"
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, farscreen.mac.Mac, std.tasks.PoolTasks } {
+        std.sys.Process.ignore_sigpipe()
+        let args = std.os.args()
+        let verb = if args.len() > 0 { args[0].clone() } else { "" }
+        if verb == "pair" {
+            let new = farscreen.pair.make() catch { _ => { std.sys.Stdio.eprintln("the key could not be written"); return 1 } }
+            std.sys.Stdio.eprintln(if new { "made ${farscreen.pair.folder()}/key" } else { "there is one already: ${farscreen.pair.folder()}/key" })
+            return 0
+        }
+        if verb == "allow" {
+            let n = farscreen.mac.Mac.ask()
+            std.sys.Stdio.eprintln("see the screen: ${if n & 1 != 0 { "yes" } else { "not yet" }}, mouse and keys: ${if n & 2 != 0 { "yes" } else { "not yet" }}")
+            return if n == 3 { 0 } else { 1 }
+        }
+        if verb != "serve" { std.sys.Stdio.eprintln(USAGE); return 2 }
+        let .Some(w) = wish(args.view_of()[1..args.len()]) else { std.sys.Stdio.eprintln(USAGE); return 2 }
+        let secret = farscreen.pair.load() catch { e => { std.sys.Stdio.eprintln("no key to use ($e): run farscreen pair"); return 1 } }
+        let can = farscreen.mac.Mac.allowed()
+        if can & 1 == 0 { std.sys.Stdio.eprintln("macOS does not let this program see the screen: run farscreen allow"); return 1 }
+        if can & 2 == 0 && !w.told { std.sys.Stdio.eprintln("macOS does not let this program use mouse and keys yet (farscreen allow): the PC can only watch") }
+        let r = if w.told { provide { farscreen.mac.Told } { try wait(secret, w) } } else { provide { farscreen.mac.Real } { try wait(secret, w) } }
+        if r is .Err(_) { std.sys.Stdio.eprintln("port ${w.port} is taken"); return 1 }
+        0
+    }
+}

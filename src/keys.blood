@@ -1,0 +1,172 @@
+/// Which key of a Mac keyboard a key of a PC keyboard is. Scancodes as Windows gives them, 0xe000 added for the "extended" ones.
+/// (Table from GuluGuluBeam, whose values follow Chromium's dom_code_data.inc.)
+namespace farscreen.keys
+
+@derive(Copy)
+pub struct Key { scan: u32, code: u32 }
+
+pub const CAPS: u32 = 0x39
+
+const TABLE: [Key; 120] = [
+    Key { scan: 0x001e, code: 0x00 },  // A
+    Key { scan: 0x0030, code: 0x0b },  // B
+    Key { scan: 0x002e, code: 0x08 },  // C
+    Key { scan: 0x0020, code: 0x02 },  // D
+    Key { scan: 0x0012, code: 0x0e },  // E
+    Key { scan: 0x0021, code: 0x03 },  // F
+    Key { scan: 0x0022, code: 0x05 },  // G
+    Key { scan: 0x0023, code: 0x04 },  // H
+    Key { scan: 0x0017, code: 0x22 },  // I
+    Key { scan: 0x0024, code: 0x26 },  // J
+    Key { scan: 0x0025, code: 0x28 },  // K
+    Key { scan: 0x0026, code: 0x25 },  // L
+    Key { scan: 0x0032, code: 0x2e },  // M
+    Key { scan: 0x0031, code: 0x2d },  // N
+    Key { scan: 0x0018, code: 0x1f },  // O
+    Key { scan: 0x0019, code: 0x23 },  // P
+    Key { scan: 0x0010, code: 0x0c },  // Q
+    Key { scan: 0x0013, code: 0x0f },  // R
+    Key { scan: 0x001f, code: 0x01 },  // S
+    Key { scan: 0x0014, code: 0x11 },  // T
+    Key { scan: 0x0016, code: 0x20 },  // U
+    Key { scan: 0x002f, code: 0x09 },  // V
+    Key { scan: 0x0011, code: 0x0d },  // W
+    Key { scan: 0x002d, code: 0x07 },  // X
+    Key { scan: 0x0015, code: 0x10 },  // Y
+    Key { scan: 0x002c, code: 0x06 },  // Z
+    Key { scan: 0x0002, code: 0x12 },  // 1
+    Key { scan: 0x0003, code: 0x13 },  // 2
+    Key { scan: 0x0004, code: 0x14 },  // 3
+    Key { scan: 0x0005, code: 0x15 },  // 4
+    Key { scan: 0x0006, code: 0x17 },  // 5
+    Key { scan: 0x0007, code: 0x16 },  // 6
+    Key { scan: 0x0008, code: 0x1a },  // 7
+    Key { scan: 0x0009, code: 0x1c },  // 8
+    Key { scan: 0x000a, code: 0x19 },  // 9
+    Key { scan: 0x000b, code: 0x1d },  // 0
+    Key { scan: 0x001c, code: 0x24 },  // Enter
+    Key { scan: 0x0001, code: 0x35 },  // Escape
+    Key { scan: 0x000e, code: 0x33 },  // Backspace
+    Key { scan: 0x000f, code: 0x30 },  // Tab
+    Key { scan: 0x0039, code: 0x31 },  // Space
+    Key { scan: 0x000c, code: 0x1b },  // -
+    Key { scan: 0x000d, code: 0x18 },  // =
+    Key { scan: 0x001a, code: 0x21 },  // [
+    Key { scan: 0x001b, code: 0x1e },  // ]
+    Key { scan: 0x002b, code: 0x2a },  // \ (also the ISO #~ key: same scancode)
+    Key { scan: 0x0027, code: 0x29 },  // ;
+    Key { scan: 0x0028, code: 0x27 },  // '
+    Key { scan: 0x0029, code: 0x32 },  // `
+    Key { scan: 0x0033, code: 0x2b },  // ,
+    Key { scan: 0x0034, code: 0x2f },  // .
+    Key { scan: 0x0035, code: 0x2c },  // /
+    Key { scan: 0x003a, code: 0x39 },  // Caps Lock
+    Key { scan: 0x003b, code: 0x7a },  // F1
+    Key { scan: 0x003c, code: 0x78 },  // F2
+    Key { scan: 0x003d, code: 0x63 },  // F3
+    Key { scan: 0x003e, code: 0x76 },  // F4
+    Key { scan: 0x003f, code: 0x60 },  // F5
+    Key { scan: 0x0040, code: 0x61 },  // F6
+    Key { scan: 0x0041, code: 0x62 },  // F7
+    Key { scan: 0x0042, code: 0x64 },  // F8
+    Key { scan: 0x0043, code: 0x65 },  // F9
+    Key { scan: 0x0044, code: 0x6d },  // F10
+    Key { scan: 0x0057, code: 0x67 },  // F11
+    Key { scan: 0x0058, code: 0x6f },  // F12
+    Key { scan: 0xe037, code: 0x69 },  // Print Screen → F13
+    Key { scan: 0x0046, code: 0x6b },  // Scroll Lock → F14
+    Key { scan: 0x0045, code: 0x71 },  // Pause → F15 (Windows reports Pause as 0x45 without E0)
+    Key { scan: 0xe052, code: 0x72 },  // Insert → Help
+    Key { scan: 0xe047, code: 0x73 },  // Home
+    Key { scan: 0xe049, code: 0x74 },  // Page Up
+    Key { scan: 0xe053, code: 0x75 },  // Delete (forward)
+    Key { scan: 0xe04f, code: 0x77 },  // End
+    Key { scan: 0xe051, code: 0x79 },  // Page Down
+    Key { scan: 0xe04d, code: 0x7c },  // Right
+    Key { scan: 0xe04b, code: 0x7b },  // Left
+    Key { scan: 0xe050, code: 0x7d },  // Down
+    Key { scan: 0xe048, code: 0x7e },  // Up
+    Key { scan: 0xe045, code: 0x47 },  // Num Lock → Keypad Clear
+    Key { scan: 0xe035, code: 0x4b },  // Keypad /
+    Key { scan: 0x0037, code: 0x43 },  // Keypad *
+    Key { scan: 0x004a, code: 0x4e },  // Keypad -
+    Key { scan: 0x004e, code: 0x45 },  // Keypad +
+    Key { scan: 0xe01c, code: 0x4c },  // Keypad Enter
+    Key { scan: 0x004f, code: 0x53 },  // Keypad 1
+    Key { scan: 0x0050, code: 0x54 },  // Keypad 2
+    Key { scan: 0x0051, code: 0x55 },  // Keypad 3
+    Key { scan: 0x004b, code: 0x56 },  // Keypad 4
+    Key { scan: 0x004c, code: 0x57 },  // Keypad 5
+    Key { scan: 0x004d, code: 0x58 },  // Keypad 6
+    Key { scan: 0x0047, code: 0x59 },  // Keypad 7
+    Key { scan: 0x0048, code: 0x5b },  // Keypad 8
+    Key { scan: 0x0049, code: 0x5c },  // Keypad 9
+    Key { scan: 0x0052, code: 0x52 },  // Keypad 0
+    Key { scan: 0x0053, code: 0x41 },  // Keypad .
+    Key { scan: 0x0056, code: 0x0a },  // ISO \| (left of Z) → ISO section
+    Key { scan: 0xe05d, code: 0x6e },  // Menu → Contextual menu
+    Key { scan: 0x0059, code: 0x51 },  // Keypad =
+    Key { scan: 0x0064, code: 0x69 },  // F13
+    Key { scan: 0x0065, code: 0x6b },  // F14
+    Key { scan: 0x0066, code: 0x71 },  // F15
+    Key { scan: 0x0067, code: 0x6a },  // F16
+    Key { scan: 0x0068, code: 0x40 },  // F17
+    Key { scan: 0x0069, code: 0x4f },  // F18
+    Key { scan: 0x006a, code: 0x50 },  // F19
+    Key { scan: 0x006b, code: 0x5a },  // F20
+    Key { scan: 0xe020, code: 0x4a },  // Mute
+    Key { scan: 0xe030, code: 0x48 },  // Volume Up
+    Key { scan: 0xe02e, code: 0x49 },  // Volume Down
+    Key { scan: 0x0073, code: 0x5e },  // International1 (Ro) → JIS _
+    Key { scan: 0x0070, code: 0x68 },  // International2 (Kana)
+    Key { scan: 0x007d, code: 0x5d },  // International3 (Yen)
+    Key { scan: 0x001d, code: 0x3b },  // Left Control
+    Key { scan: 0x002a, code: 0x38 },  // Left Shift
+    Key { scan: 0x0038, code: 0x3a },  // Left Alt → Option
+    Key { scan: 0xe05b, code: 0x37 },  // Left Windows → Command
+    Key { scan: 0xe01d, code: 0x3e },  // Right Control
+    Key { scan: 0x0036, code: 0x3c },  // Right Shift
+    Key { scan: 0xe038, code: 0x3d },  // Right Alt → Right Option
+    Key { scan: 0xe05c, code: 0x36 },  // Right Windows → Right Command
+]
+
+/// Modifiers in the order of the bits in `farscreen.hands.Hands.mods`: Control, Shift, Option, Command, left then right, as Mac key codes.
+pub const MODIFIERS: [u32; 8] = [0x3b, 0x38, 0x3a, 0x37, 0x3e, 0x3c, 0x3d, 0x36]
+
+pub fn mac_code(scan: u32) -> Option<u32> {
+    for k in TABLE { if k.scan == scan { return .Some(k.code) } }
+    .None
+}
+
+/// With a PC keyboard: Ctrl+C copies on the Mac as well, so Ctrl is Command, and the Windows key is Control.
+pub fn as_on_a_pc(code: u32) -> u32 {
+    match code { 0x3b => 0x37, 0x3e => 0x36, 0x37 => 0x3b, 0x36 => 0x3e, _ => code }
+}
+
+pub fn modifier(code: u32) -> Option<u32> {
+    for i in 0..8u64 { if MODIFIERS[i] == code { return .Some(i.to_u32()) } }
+    .None
+}
+
+/// What macOS wants to see in every event while these are held: the general bit and the one that tells left from right.
+pub fn flags(mods: u32, caps: bool) -> u64 {
+    let general: [u64; 8] = [0x40000, 0x20000, 0x80000, 0x100000, 0x40000, 0x20000, 0x80000, 0x100000]
+    let side: [u64; 8] = [0x1, 0x2, 0x20, 0x8, 0x2000, 0x4, 0x40, 0x10]
+    let f: u64 = 0x100
+    for i in 0..8u64 { if (mods >> i.to_u32()) & 1 == 1 { f = f | general[i] | side[i] } }
+    if caps { f = f | 0x10000 }
+    f
+}
+
+/// A real Mac keyboard marks arrows, the keys around them, F keys and the number block; some programs look at that.
+pub fn marks(code: u32) -> u64 {
+    let number: u64 = 0x200000
+    let function: u64 = 0x800000
+    if code >= 0x7b && code <= 0x7e { return number | function }
+    for c in FUNCTION { if c == code { return function } }
+    for c in NUMBER { if c == code { return number } }
+    0
+}
+
+const FUNCTION: [u32; 26] = [0x72, 0x73, 0x74, 0x75, 0x77, 0x79, 0x7a, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6d, 0x67, 0x6f, 0x69, 0x6b, 0x71, 0x6a, 0x40, 0x4f, 0x50, 0x5a]
+const NUMBER: [u32; 18] = [0x41, 0x43, 0x45, 0x47, 0x4b, 0x4c, 0x4e, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5b, 0x5c]

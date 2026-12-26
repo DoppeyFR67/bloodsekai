@@ -1,0 +1,74 @@
+/// What the two sides say to each other. One message is one byte that says what it is, then numbers (little end first), then maybe a lot of bytes.
+/// Every message travels inside a sealed record (link.blood), so nothing here has to doubt who sent it, only whether it makes sense.
+namespace farscreen.wire
+
+pub const PORT: u16 = 47910
+/// The longest message: a key picture of a 4K screen full of noise is about 3 MB.
+pub const LONGEST: u64 = 16777216
+
+pub const HELLO: u8 = 1
+pub const FRAME: u8 = 2
+pub const CURSOR: u8 = 3
+pub const PONG: u8 = 4
+pub const MOVE: u8 = 16
+pub const BUTTON: u8 = 17
+pub const WHEEL: u8 = 18
+pub const KEY: u8 = 19
+pub const RELEASE: u8 = 20
+pub const ACK: u8 = 21
+pub const PING: u8 = 22
+pub const WANT_KEY: u8 = 23
+
+/// From the PC to the Mac.
+@derive(Copy, Eq, Show)
+pub enum Ask {
+    /// Over the whole screen, 0 to 1.
+    Move { x: f32, y: f32 }
+    /// 0 left, 1 right, 2 middle, 3 back, 4 forward.
+    Button { n: u32, down: bool, x: f32, y: f32 }
+    /// 120 is one notch. Up and right are positive.
+    Wheel { dx: i32, dy: i32 }
+    Key { scan: u32, down: bool, again: bool }
+    /// Let go of everything that is held.
+    Release
+    Ack { seq: u32 }
+    Ping { at: u64 }
+    WantKey
+}
+
+pub fn put_ask(mut b: std.bytes.Bytes, a: Ask) {
+    match a {
+        .Move { x, y } => { b.push_byte(MOVE); b.push_u32_le(x.to_bits()); b.push_u32_le(y.to_bits()) }
+        .Button { n, down, x, y } => { b.push_byte(BUTTON); b.push_byte(n.to_u8()); b.push_byte(if down { 1 } else { 0 }); b.push_u32_le(x.to_bits()); b.push_u32_le(y.to_bits()) }
+        .Wheel { dx, dy } => { b.push_byte(WHEEL); b.push_u32_le(dx.to_u32()); b.push_u32_le(dy.to_u32()) }
+        .Key { scan, down, again } => { b.push_byte(KEY); b.push_u32_le(scan); b.push_byte(if down { 1 } else { 0 }); b.push_byte(if again { 1 } else { 0 }) }
+        .Release => { b.push_byte(RELEASE) }
+        .Ack { seq } => { b.push_byte(ACK); b.push_u32_le(seq) }
+        .Ping { at } => { b.push_byte(PING); b.push_u64_le(at) }
+        .WantKey => { b.push_byte(WANT_KEY) }
+    }
+}
+
+pub fn u32_at(m: [u8], i: u64) -> u32 { m[i].to_u32() | (m[i + 1].to_u32() << 8) | (m[i + 2].to_u32() << 16) | (m[i + 3].to_u32() << 24) }
+pub fn u64_at(m: [u8], i: u64) -> u64 { u32_at(m, i).to_u64() | (u32_at(m, i + 4).to_u64() << 32) }
+priv fn part(m: [u8], i: u64) -> Option<f32> {
+    let x = std.f32.from_bits(u32_at(m, i))
+    if x >= 0.0 && x <= 1.0 { .Some(x) } else { .None }
+}
+
+/// None for anything that is not exactly one of ours.
+pub fn read_ask(m: [u8]) -> Option<Ask> {
+    if m.len == 0 { return .None }
+    let long: u64 = match m[0] { MOVE => 9, BUTTON => 11, WHEEL => 9, KEY => 7, RELEASE => 1, ACK => 5, PING => 9, WANT_KEY => 1, _ => 0 }
+    if m.len != long { return .None }
+    match m[0] {
+        MOVE => { let .Some(x) = part(m, 1) else { return .None }; let .Some(y) = part(m, 5) else { return .None }; .Some(.Move { x, y }) }
+        BUTTON => { if m[1] > 4 { return .None }; let .Some(x) = part(m, 3) else { return .None }; let .Some(y) = part(m, 7) else { return .None }; .Some(.Button { n: m[1].to_u32(), down: m[2] != 0, x, y }) }
+        WHEEL => .Some(.Wheel { dx: u32_at(m, 1).to_i32(), dy: u32_at(m, 5).to_i32() })
+        KEY => .Some(.Key { scan: u32_at(m, 1), down: m[5] != 0, again: m[6] != 0 })
+        RELEASE => .Some(.Release)
+        ACK => .Some(.Ack { seq: u32_at(m, 1) })
+        PING => .Some(.Ping { at: u64_at(m, 1) })
+        _ => .Some(.WantKey)
+    }
+}

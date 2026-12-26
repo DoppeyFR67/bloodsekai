@@ -1,0 +1,86 @@
+/// Stands in for the PC, for tries on the Mac itself:  probe [seconds] [port] [file.h265 or -] [slow=20: so many milliseconds for each picture, as over a bad network]
+/// Shows nothing; counts pictures, measures how old they are when they are here, sends a little mouse and typing, keeps the video if it gets a file name.
+namespace farscreen.probe
+
+priv fn try_it(secret: [u8], seconds: u64, port: u16, file: str, slow: i64) needs { std.sys.Host, farscreen.mac.Mac } fails { std.sys.IoError, std.os.Errno, farscreen.link.Broken } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    let ends = farscreen.link.call(fd, secret)?
+    let out = ends.out()?
+    let from_ = ends.back()?
+    let m = std.bytes.Bytes.new()
+    let keep = std.bytes.Bytes.new()
+    let ages: Vec<u64> = []
+    let begin: u64 = 0
+    let bytes: u64 = 0
+    let keys: u64 = 0
+    let gaps: u64 = 0
+    let last: u32 = 0
+    let pinged: u64 = 0
+    let round: u64 = 0
+    let pointers: u64 = 0
+    let said = false
+    while true {
+        from_.next(fd)?
+        let p = from_.plain.view_of()
+        let now = farscreen.mac.Mac.now()
+        match p[0] {
+            farscreen.wire.HELLO => { std.sys.Stdio.eprintln("screen ${farscreen.wire.u32_at(p, 1)}x${farscreen.wire.u32_at(p, 5)} at ${farscreen.wire.u32_at(p, 9)} Hz") }
+            farscreen.wire.FRAME => {
+                let seq = farscreen.wire.u32_at(p, 2)
+                if begin == 0 { begin = now }
+                if last != 0 && seq != last + 1 { gaps += 1 }
+                last = seq
+                if p[1] != 0 { keys += 1 }
+                ages.push(now - std.num.min(now, farscreen.wire.u64_at(p, 6)))
+                bytes += p.len
+                if file.len() > 0 && keep.len() < 60000000 { keep.push_bytes(p[14..p.len]) }
+                if slow > 0 { std.sys.Clock.sleep(std.time.millis(slow)) }
+                m.clear()
+                farscreen.wire.put_ask(mut m, .Ack { seq })
+                out.send(fd, m.view_of())?
+            }
+            farscreen.wire.CURSOR => { pointers += 1 }
+            _ => { round = now - farscreen.wire.u64_at(p, 1) }
+        }
+        if now - pinged > 1000000 {
+            pinged = now
+            m.clear()
+            farscreen.wire.put_ask(mut m, .Ping { at: now })
+            out.send(fd, m.view_of())?
+        }
+        if !said && begin != 0 && now - begin > 1000000 {
+            said = true
+            let few: Vec<farscreen.wire.Ask> = [.Move { x: 0.5, y: 0.5 }, .Button { n: 0, down: true, x: 0.5, y: 0.5 }, .Button { n: 0, down: false, x: 0.5, y: 0.5 }, .Key { scan: 0x1d, down: true, again: false }, .Key { scan: 0x2e, down: true, again: false }]
+            for a in few {
+                m.clear()
+                farscreen.wire.put_ask(mut m, a)
+                out.send(fd, m.view_of())?
+            }
+        }
+        if begin != 0 && now - begin > seconds * 1000000 { break }
+    }
+    let n = ages.len()
+    ages.sort()
+    let long = farscreen.mac.Mac.now() - begin
+    std.sys.Stdio.eprintln("$n pictures, ${n * 1000000 / long} fps, ${bytes * 8 / long} Mbit/s, age middle ${ages[n / 2]} us, 95 of 100 below ${ages[n * 95 / 100]} us, $keys key, $gaps gaps, $pointers pointers, echo $round us")
+    if file.len() > 0 { std.sys.Fs.write(file, keep.into_vec())? }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, farscreen.mac.Mac } {
+        std.sys.Process.ignore_sigpipe()
+        let a = std.os.args()
+        let secret = farscreen.pair.load() catch { _ => { std.sys.Stdio.eprintln("no key"); return 1 } }
+        let seconds = if a.len() > 0 { std.text.parse_u64(a[0]) ?? 5 } else { 5 }
+        let port = if a.len() > 1 { (std.text.parse_u64(a[1]) ?? 47910).to_u16() } else { farscreen.wire.PORT }
+        let file = if a.len() > 2 && a[2] != "-" { a[2].clone() } else { "" }
+        let slow = if a.len() > 3 { (std.text.parse_u64(a[3][5..a[3].len()]) ?? 0).to_i64() } else { 0 }
+        try { try_it(secret.view_of(), seconds, port, file, slow)?; 0 } catch {
+            farscreen.link.Broken.Stranger => { std.sys.Stdio.eprintln("sent away: not the same key"); 1 }
+            farscreen.link.Broken.Gone | farscreen.link.Broken.Nonsense => { std.sys.Stdio.eprintln("the Mac hung up"); 1 }
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("road: $path $kind"); 1 }
+            _ => 1
+        }
+    }
+}

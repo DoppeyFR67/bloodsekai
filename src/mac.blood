@@ -1,0 +1,46 @@
+/// macOS as a service. The other side is native/mac.m, the contract native/far.h.
+namespace farscreen.mac
+
+@repr(C) @derive(Copy)
+pub struct Packet {
+    kind: u32 = 0
+    key: u32 = 0
+    seq: u32 = 0
+    size: u32 = 0
+    at: u64 = 0
+    width: u32 = 0
+    height: u32 = 0
+    hot_x: i32 = 0
+    hot_y: i32 = 0
+}
+
+pub shareable extern service Mac {
+    fn now() -> u64 = "far_now"
+    fn allowed() -> i32 = "far_allowed"
+    fn ask() -> i32 = "far_ask"
+    fn plug(wide: u32, high: u32, hz: u32) -> u32 = "far_plug"
+    fn unplug() = "far_unplug"
+    fn start(wide: u32, high: u32, mbit: u32) -> i32 = "far_start"
+    fn stop() = "far_stop"
+    fn next(mut out: [u8], mut p: Packet, wait_ms: u32) -> i32 = "far_next"
+    fn ack(seq: u32) = "far_ack"
+    fn want_key() = "far_want_key"
+    fn pong(at: u64) = "far_pong"
+    fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) = "far_mouse"
+    fn wheel(dx: i32, dy: i32, smooth: u32, flags: u64) = "far_wheel"
+    fn press(code: u32, down: u32, again: u32, flags: u64) = "far_press"
+}
+
+/// The hands of `farscreen.hands`, on the real Mac.
+pub layer Real: farscreen.hands.Fingers needs { Mac } {
+    fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) { Mac.mouse(kind, x, y, button, clicks, flags) }
+    fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64) { Mac.wheel(dx, dy, if smooth { 1 } else { 0 }, flags) }
+    fn press(code: u32, down: bool, again: bool, flags: u64) { Mac.press(code, if down { 1 } else { 0 }, if again { 1 } else { 0 }, flags) }
+}
+
+/// Only says what it would do: for tries without touching the Mac.
+pub layer Told: farscreen.hands.Fingers needs { std.sys.Stdio } {
+    fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) { std.sys.Stdio.eprintln("  mouse kind $kind at $x, $y button $button clicks $clicks flags $flags") }
+    fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64) { std.sys.Stdio.eprintln("  wheel $dx, $dy smooth $smooth flags $flags") }
+    fn press(code: u32, down: bool, again: bool, flags: u64) { std.sys.Stdio.eprintln("  key $code down $down again $again flags $flags") }
+}

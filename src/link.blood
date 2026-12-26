@@ -1,0 +1,176 @@
+/// The road between the two machines. Whoever is on it can type on the Mac, so nobody gets on it without the key file that both sides have, and nothing on it can be read or changed.
+///
+///   PC  -> Mac   "FAR1", new public key, 16 bytes by chance, proof 1
+///   Mac -> PC    new public key, 16 bytes by chance, proof 2
+///   PC  -> Mac   proof 3
+///
+/// A proof is an HMAC with the shared key over a word and everything said so far. After that both have the same two keys (one for each direction), made from the shared key AND from the two
+/// new ones: so a key file that is stolen later does not open what was recorded earlier. Records: length, then AES-256-GCM; the number of the record is the nonce.
+namespace farscreen.link
+
+pub const SECRET: u64 = 32
+const HI: u64 = 84
+const BACK: u64 = 80
+
+@derive(Copy, Show)
+pub enum Broken {
+    /// The other side does not have our key file, or somebody has changed something on the way.
+    Stranger
+    /// The other side has gone.
+    Gone
+    Nonsense
+}
+
+pub struct Out { priv key: std.crypto.AesGcmKey, priv count: u64, priv sealed: std.bytes.Bytes }
+pub struct In {
+    priv key: std.crypto.AesGcmKey
+    priv count: u64
+    priv raw: std.bytes.Bytes
+    /// The last message.
+    pub plain: std.bytes.Bytes
+}
+
+priv fn proof(secret: [u8], word: str, said: [u8]) -> [u8; 32] {
+    let m = std.crypto.HmacSha256.new(secret)
+    m.update(std.bytes.of_str(word).view_of())
+    m.update(said)
+    let out: [u8; 32] = [0; 32]
+    m.finish_into_wipe(mut out)
+    out
+}
+
+priv fn nonce(count: u64) -> [u8; 12] {
+    let n: [u8; 12] = [0; 12]
+    for i in 0..8u64 { n[i + 4] = ((count >> (i * 8).to_u32()) & 255).to_u8() }
+    n
+}
+
+priv fn chance() -> [u8; 32] needs { std.sys.Random } fails { std.os.Errno } {
+    let v = std.sys.Random.bytes(32)?
+    let a: [u8; 32] = [0; 32]
+    for i in 0..32u64 { a[i] = v[i] }
+    a
+}
+
+priv fn thirty_two(b: [u8], from_: u64) -> [u8; 32] {
+    let a: [u8; 32] = [0; 32]
+    for i in 0..32u64 { a[i] = b[from_ + i] }
+    a
+}
+
+priv fn exactly(fd: std.os.Fd, mut into: std.bytes.Bytes, n: u64) needs { std.sys.Net } fails { std.sys.IoError, Broken } {
+    let got: u64 = 0
+    while got < n {
+        let k = std.sys.Net.recv_upto(fd, mut into, n - got)?
+        if k == 0 { fail .Gone }
+        got += k
+    }
+}
+
+/// One key for each direction. Out and In are made of them where they are used, each in its own task.
+@derive(Copy)
+pub struct Ends { priv to: [u8; 32], priv back: [u8; 32] }
+
+pub fn Ends.out(e: Ends) -> Out fails { Broken } { Out { key: std.crypto.AesGcmKey.new(e.to) catch { _ => { fail .Nonsense } }, count: 0, sealed: std.bytes.Bytes.new() } }
+pub fn Ends.back(e: Ends) -> In fails { Broken } { In { key: std.crypto.AesGcmKey.new(e.back) catch { _ => { fail .Nonsense } }, count: 0, raw: std.bytes.Bytes.new(), plain: std.bytes.Bytes.new() } }
+
+/// The two directions from what both have said and what only they can work out.
+priv fn ends(secret: [u8], mine: [u8; 32], theirs: [u8; 32], said: [u8], serves: bool) -> Ends fails { Broken } {
+    let both: [u8; 64] = [0; 64]
+    let shared = std.crypto.x25519_shared(mine, theirs) catch { _ => { fail .Stranger } }
+    for i in 0..32u64 { both[i] = shared[i]; both[i + 32] = secret[i] }
+    let root = std.crypto.hkdf_sha256_extract(std.crypto.sha256(said), both)
+    let to_mac = std.crypto.hkdf_sha256_expand(root, std.bytes.of_str("farscreen to mac").view_of(), 32) catch { _ => { fail .Nonsense } }
+    let to_pc = std.crypto.hkdf_sha256_expand(root, std.bytes.of_str("farscreen to pc").view_of(), 32) catch { _ => { fail .Nonsense } }
+    let mac = thirty_two(to_mac.view_of(), 0)
+    let pc = thirty_two(to_pc.view_of(), 0)
+    if serves { Ends { to: pc, back: mac } } else { Ends { to: mac, back: pc } }
+}
+
+/// The PC's side of the greeting.
+pub fn call(fd: std.os.Fd, secret: [u8]) -> Ends needs { std.sys.Net, std.sys.Random } fails { std.sys.IoError, std.os.Errno, Broken } {
+    let mine = chance()?
+    let said = std.bytes.Bytes.new()
+    said.push_str("FAR1")
+    said.push_bytes(std.crypto.x25519_public(mine))
+    let r = chance()?
+    said.push_bytes(r[0..16])
+    let one = proof(secret, "farscreen 1", said.view_of())
+    said.push_bytes(one)
+    std.sys.Net.send(fd, said.view_of())?
+    exactly(fd, mut said, 48)?
+    let theirs = thirty_two(said.view_of(), HI)
+    let two = proof(secret, "farscreen 2", said.view_of())
+    let answer = std.bytes.Bytes.new()
+    exactly(fd, mut answer, 32)?
+    if !std.crypto.ct_eq(two, answer.view_of()) { fail .Stranger }
+    let three = proof(secret, "farscreen 3", said.view_of())
+    std.sys.Net.send(fd, three)?
+    ends(secret, mine, theirs, said.view_of(), false)?
+}
+
+/// The Mac's side. Says nothing at all to somebody without the key.
+pub fn answer(fd: std.os.Fd, secret: [u8]) -> Ends needs { std.sys.Net, std.sys.Random } fails { std.sys.IoError, std.os.Errno, Broken } {
+    let said = std.bytes.Bytes.new()
+    exactly(fd, mut said, HI)?
+    let one = proof(secret, "farscreen 1", said.view_range(0, HI - 32))
+    if !std.crypto.ct_eq(one, said.view_range(HI - 32, HI)) { fail .Stranger }
+    let theirs = thirty_two(said.view_of(), 4)
+    let mine = chance()?
+    said.push_bytes(std.crypto.x25519_public(mine))
+    let r = chance()?
+    said.push_bytes(r[0..16])
+    let two = proof(secret, "farscreen 2", said.view_of())
+    let back = std.bytes.Bytes.new()
+    back.push_bytes(said.view_range(HI, HI + 48))
+    back.push_bytes(two)
+    std.sys.Net.send(fd, back.view_of())?
+    // (Without this one, somebody who has recorded an old greeting could play it back and make the Mac switch its screen.)
+    let three = proof(secret, "farscreen 3", said.view_of())
+    let last = std.bytes.Bytes.new()
+    exactly(fd, mut last, 32)?
+    if !std.crypto.ct_eq(three, last.view_of()) { fail .Stranger }
+    ends(secret, mine, theirs, said.view_of(), true)?
+}
+
+pub fn Out.send(mut o: Out, fd: std.os.Fd, plain: [u8]) needs { std.sys.Net } fails { std.sys.IoError, Broken } {
+    let long: [u8; 4] = [0; 4]
+    let n = plain.len + 16
+    for i in 0..4u64 { long[i] = ((n >> (i * 8).to_u32()) & 255).to_u8() }
+    o.sealed.clear()
+    o.sealed.push_bytes(long)
+    o.key.seal(nonce(o.count), long, plain, mut o.sealed) catch { _ => { fail .Nonsense } }
+    o.count += 1
+    std.sys.Net.send(fd, o.sealed.view_of())?
+}
+
+/// One whole record, still sealed.
+priv fn record(fd: std.os.Fd, mut raw: std.bytes.Bytes) needs { std.sys.Net } fails { std.sys.IoError, Broken } {
+    raw.clear()
+    exactly(fd, mut raw, 4)?
+    let n = farscreen.wire.u32_at(raw.view_of(), 0).to_u64()
+    if n < 17 || n > farscreen.wire.LONGEST { fail .Nonsense }
+    exactly(fd, mut raw, n)?
+}
+
+priv fn In.open(mut i: In) fails { Broken } {
+    i.plain.clear()
+    i.key.open(nonce(i.count), i.raw.view_range(0, 4), i.raw.view_range(4, i.raw.len()), mut i.plain) catch { _ => { fail .Stranger } }
+    i.count += 1
+}
+
+/// Waits for the next message; it is in `plain` then.
+pub fn In.next(mut i: In, fd: std.os.Fd) needs { std.sys.Net } fails { std.sys.IoError, Broken } {
+    record(fd, mut i.raw)?
+    i.open()?
+}
+
+/// The same, but whoever says nothing for so long counts as gone.
+pub fn In.next_within(mut i: In, fd: std.os.Fd, patience: std.time.Duration) needs { std.sys.Net, std.tasks.Tasks } fails { std.sys.IoError, Broken, std.tasks.Timeout } {
+    i.raw = with_timeout(patience) {
+        let b = std.bytes.Bytes.new()
+        record(fd, mut b)?
+        b
+    }
+    i.open()?
+}

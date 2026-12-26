@@ -1,0 +1,21 @@
+Package {
+    name: "farscreen"
+    version: "0.1.0"
+    toolchain: "0.0.23"
+    entry: "farscreen.serve.main"
+    ffi: Ffi {
+        symbols: ["far_*", "win_*"]
+        macos: Link {
+            c_sources: ["native/mac.m"]
+            include_dirs: ["native"]
+            c_flags: ["-fobjc-arc", "-O2", "-Wno-deprecated-declarations"]
+            frameworks: ["AppKit", "CoreGraphics", "CoreMedia", "CoreVideo", "Foundation", "QuartzCore", "ScreenCaptureKit", "VideoToolbox"]
+        }
+        windows: Link {
+            c_sources: ["native/win.c"]
+            include_dirs: ["native"]
+            c_flags: ["-O2"]
+            libs: ["user32", "gdi32", "ole32", "d3d11", "dxgi", "d3dcompiler", "mfplat", "mf", "mfuuid", "dxguid", "winmm"]
+        }
+    }
+}

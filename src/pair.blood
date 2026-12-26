@@ -1,0 +1,38 @@
+/// The key both machines have: 32 bytes by chance in ~/.config/farscreen/key, as 64 letters. `farscreen pair` makes it on the Mac; it goes to the PC over ssh, never over this program.
+namespace farscreen.pair
+
+@derive(Copy, Show)
+pub enum NoKey {
+    Missing
+    Damaged
+    /// Others on this computer could read it.
+    Open
+}
+
+pub fn folder() -> str needs { std.sys.Env } { "${std.sys.home_dir() ?? "."}/.config/farscreen" }
+
+pub fn load() -> Vec<u8> needs { std.sys.Env, std.sys.Fs } fails { NoKey } {
+    let path = "${folder()}/key"
+    let s = std.sys.Fs.stat(path) catch { _ => { fail .Missing } }
+    // (Windows has no such bits: there the folder of the user is the fence.)
+    if s.mode & 0o077 != 0 && !std.os.windows() { fail .Open }
+    let text = std.sys.Fs.read_text(path) catch { _ => { fail .Damaged } }
+    let key = std.text.from_hex(text.trim()) catch { _ => { fail .Damaged } }
+    if key.len() != farscreen.link.SECRET { fail .Damaged }
+    key
+}
+
+/// Makes one if there is none yet. True if it is new.
+pub fn make() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Random } fails { std.sys.IoError, std.os.Errno } {
+    let dir = folder()
+    let path = "$dir/key"
+    if std.sys.Fs.exists(path)? { return false }
+    std.sys.Fs.make_dir_all(dir)?
+    let b = std.bytes.Bytes.new()
+    for x in std.sys.Random.bytes(farscreen.link.SECRET)? { b.push_hex(x.to_u64(), 2, .Lower) }
+    b.push_byte(10)
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o600)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, b.view_of())?
+    true
+}

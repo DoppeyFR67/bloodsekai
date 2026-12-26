@@ -1,0 +1,140 @@
+/// The PC's mouse and keyboard as the Mac should feel them: counts clicks, knows what is held, and lets go of all of it when the PC is gone.
+namespace farscreen.hands
+
+/// Who does it in the end: macOS, or a list in the tests.
+pub service Fingers {
+    /// Kinds as in CGEventType. x and y from 0 to 1.
+    fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64)
+    fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64)
+    fn press(code: u32, down: bool, again: bool, flags: u64)
+}
+
+/// How long and how far apart two clicks may be to count as a double click.
+const QUICK: u64 = 500000
+const NEAR: f32 = 0.003
+
+pub struct Hands {
+    /// Ctrl of the PC is Command (`farscreen.keys.as_on_a_pc`).
+    pub pc: bool = true
+    priv x: f32 = 0.5
+    priv y: f32 = 0.5
+    priv held: u32 = 0
+    priv mods: u32 = 0
+    priv caps: bool = false
+    priv down: Vec<u32> = []
+    priv last: u32 = 9
+    priv when: u64 = 0
+    priv at_x: f32 = 0.0
+    priv at_y: f32 = 0.0
+    priv clicks: u32 = 0
+    priv rest_x: i32 = 0
+    priv rest_y: i32 = 0
+}
+
+pub fn Hands.new(pc: bool) -> Hands { Hands { pc } }
+
+pub fn Hands.busy(h: Hands) -> bool { h.held != 0 || h.mods != 0 || h.down.len() > 0 }
+
+priv fn Hands.flags(h: Hands) -> u64 { farscreen.keys.flags(h.mods, h.caps) }
+
+priv fn Hands.go(mut h: Hands, x: f32, y: f32) needs { Fingers } {
+    if x == h.x && y == h.y { return }
+    h.x = x
+    h.y = y
+    // moved, or dragged with left, right, another one
+    let (kind, button) = if h.held & 1 != 0 { (6u32, 0u32) } else if h.held & 2 != 0 { (7u32, 1u32) } else if h.held & 4 != 0 { (27u32, 2u32) } else if h.held & 8 != 0 { (27u32, 3u32) } else if h.held & 16 != 0 { (27u32, 4u32) } else { (5u32, 0u32) }
+    Fingers.mouse(kind, x, y, button, 0, h.flags())
+}
+
+priv fn Hands.button(mut h: Hands, n: u32, down: bool, now: u64) needs { Fingers } {
+    let bit = 1u32 << n
+    if (h.held & bit != 0) == down { return }
+    if down {
+        let near = std.f32.abs(h.x - h.at_x) < NEAR && std.f32.abs(h.y - h.at_y) < NEAR
+        h.clicks = if n == h.last && now - h.when < QUICK && near { h.clicks + 1 } else { 1 }
+        h.last = n
+        h.when = now
+        h.at_x = h.x
+        h.at_y = h.y
+        h.held = h.held | bit
+    } else { h.held = h.held & ~bit }
+    let kind: u32 = match n { 0 => if down { 1 } else { 2 }, 1 => if down { 3 } else { 4 }, _ => if down { 25 } else { 26 } }
+    Fingers.mouse(kind, h.x, h.y, n, h.clicks, h.flags())
+}
+
+priv fn far(n: i32) -> i32 { if n < 0 { -n } else { n } }
+
+/// Pixels for one notch, as a wheel on a Mac moves.
+const NOTCH: i32 = 40
+
+priv fn Hands.wheel(mut h: Hands, dx0: i32, dy0: i32) needs { Fingers } {
+    let dx = std.num.clamp(dx0, -12000, 12000)
+    let dy = std.num.clamp(dy0, -12000, 12000)
+    if dx % 120 == 0 && dy % 120 == 0 {
+        h.rest_x = 0
+        h.rest_y = 0
+        let nx = std.num.clamp(dx / 120, -20, 20)
+        let ny = std.num.clamp(dy / 120, -20, 20)
+        // macOS takes one such event for one notch, however large it is: so there is one for each.
+        for i in 0..std.num.max(far(nx), far(ny)) {
+            let sx = if i < far(nx) { if nx > 0 { NOTCH } else { -NOTCH } } else { 0 }
+            let sy = if i < far(ny) { if ny > 0 { NOTCH } else { -NOTCH } } else { 0 }
+            Fingers.wheel(sx, sy, false, h.flags())
+        }
+        return
+    }
+    // (What is left of a pixel waits for the next one.)
+    h.rest_x += dx * NOTCH
+    h.rest_y += dy * NOTCH
+    let px = h.rest_x / 120
+    let py = h.rest_y / 120
+    h.rest_x -= px * 120
+    h.rest_y -= py * 120
+    if px != 0 || py != 0 { Fingers.wheel(px, py, true, h.flags()) }
+}
+
+priv fn Hands.key(mut h: Hands, scan: u32, down: bool, again: bool) needs { Fingers } {
+    let .Some(raw) = farscreen.keys.mac_code(scan) else { return }
+    let code = if h.pc { farscreen.keys.as_on_a_pc(raw) } else { raw }
+    h.press(code, down, again)
+}
+
+priv fn Hands.press(mut h: Hands, code: u32, down: bool, again: bool) needs { Fingers } {
+    if code == farscreen.keys.CAPS {
+        if down && !again {
+            h.caps = !h.caps
+            Fingers.press(code, true, false, h.flags())
+        }
+        return
+    }
+    let known = h.down.contains(code)
+    if !down && !known { return }
+    if farscreen.keys.modifier(code) is .Some(bit) { h.mods = if down { h.mods | (1u32 << bit) } else { h.mods & ~(1u32 << bit) } }
+    if down && !known { h.down.push(code) }
+    if !down { h.down.retain { c => c != code } }
+    Fingers.press(code, down, again && down, h.flags() | farscreen.keys.marks(code))
+}
+
+/// Nothing may stay pressed on the Mac when nobody is there to let go of it.
+pub fn Hands.release(mut h: Hands) needs { Fingers } {
+    for n in 0..5u32 { h.button(n, false, 0) }
+    while h.down.len() > 0 {
+        let c = h.down[h.down.len() - 1]
+        h.press(c, false, false)
+    }
+    h.mods = 0
+    h.rest_x = 0
+    h.rest_y = 0
+}
+
+/// `now` in microseconds. What has nothing to do with hands is given back.
+pub fn Hands.take(mut h: Hands, a: farscreen.wire.Ask, now: u64) -> bool needs { Fingers } {
+    match a {
+        .Move { x, y } => { h.go(x, y); true }
+        .Button { n, down, x, y } => { h.go(x, y); h.button(n, down, now); true }
+        .Wheel { dx, dy } => { h.wheel(dx, dy); true }
+        .Key { scan, down, again } => { h.key(scan, down, again); true }
+        .Release => { h.release(); true }
+        _ => false
+    }
+}
