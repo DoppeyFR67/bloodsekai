@@ -14,6 +14,7 @@
 #include <mfidl.h>
 #include <mftransform.h>
 #include <mmsystem.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "far.h"
@@ -85,14 +86,15 @@ static int device(void);
 static DWORD WINAPI ui(void *x) {
     (void)x; SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); HINSTANCE me = GetModuleHandleW(NULL); WNDCLASSW c = { .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = message, .hInstance = me, .lpszClassName = L"farscreen", .hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH) }; RegisterClassW(&c);
     win = CreateWindowExW(0, L"farscreen", first_title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1600, 940, NULL, NULL, me, NULL); if (win) { RECT r; GetClientRect(win, &r); width = max(1, r.right); height = max(1, r.bottom); opened = device(); }
-    if (opened) { ShowWindow(win, SW_SHOW); SetForegroundWindow(win); if (start_full) fill(1); hook = SetWindowsHookExW(WH_KEYBOARD_LL, keys, me, 0); } SetEvent(ready); if (!opened) return 0;
+    if (opened) { if (getenv("FARSCREEN_LOG")) SetWindowPos(win, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); else { ShowWindow(win, SW_SHOW); SetForegroundWindow(win); } if (start_full) fill(1); hook = SetWindowsHookExW(WH_KEYBOARD_LL, keys, me, 0); } SetEvent(ready); if (!opened) return 0;
     for (MSG m; GetMessageW(&m, NULL, 0, 0) > 0;) { TranslateMessage(&m); DispatchMessageW(&m); } return 0;
 }
 int32_t win_open(const uint8_t *title, size_t n, uint32_t fullscreen) {
     InitializeCriticalSection(&lock); InitializeCriticalSection(&gfx); InitializeConditionVariable(&some); ready = CreateEventW(NULL, TRUE, FALSE, NULL); int k = MultiByteToWideChar(CP_UTF8, 0, (const char *)title, (int)n, first_title, 199); first_title[k] = 0; start_full = fullscreen; timeBeginPeriod(1);
     SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS); CreateThread(NULL, 0, ui, NULL, 0, NULL); WaitForSingleObject(ready, INFINITE); return opened;
 }
-void win_say(const uint8_t *text, size_t n) { WCHAR t[200]; int k = MultiByteToWideChar(CP_UTF8, 0, (const char *)text, (int)n, t, 199); t[k] = 0; if (win) SetWindowTextW(win, t); }
+/// The title; with FARSCREEN_LOG set also a line on stderr, to follow it from elsewhere (the window then opens behind the others and takes no keys).
+void win_say(const uint8_t *text, size_t n) { if (getenv("FARSCREEN_LOG")) { fprintf(stderr, "%.*s\n", (int)n, (const char *)text); fflush(stderr); } WCHAR t[200]; int k = MultiByteToWideChar(CP_UTF8, 0, (const char *)text, (int)n, t, 199); t[k] = 0; if (win) SetWindowTextW(win, t); }
 int32_t win_cursor(const uint8_t *p, size_t n, uint32_t w, uint32_t h, int32_t hx, int32_t hy) {
     if (!w || !h || w > 512 || h > 512 || n != (size_t)w * h * 4) return 0; RECT r = place(); float k = (float)(r.right - r.left) / vw; int W = max(1, (int)(w * k + .5f)), H = max(1, (int)(h * k + .5f)); if (W > 512 || H > 512) return 0;
     BITMAPINFO b = { .bmiHeader = { sizeof(BITMAPINFOHEADER), W, -H, 1, 32, BI_RGB } }; void *bits = NULL; HBITMAP color = CreateDIBSection(NULL, &b, DIB_RGB_COLORS, &bits, NULL, 0); if (!color) return 0;
