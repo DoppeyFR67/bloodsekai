@@ -1,0 +1,125 @@
+/// farscreen on the PC:  farscreen <the Mac's name or address> [window] [port=47910]
+/// Ctrl+Alt+Shift with F: window or whole screen. Z: mouse and keys stay on the PC until one clicks into the picture. Q: the end.
+namespace farscreen.look
+
+/// Pictures, until the Mac is gone.
+priv fn hear(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>, name: str) needs { std.sys.Net, std.tasks.Tasks, farscreen.win.Win } {
+    defer gone.store(true, .Release)
+    let from_ = ends.back() catch { _ => { return } }
+    let shown: u64 = 0
+    let bytes: u64 = 0
+    let since = std.perf.now_ns()
+    // After something broken only a new beginning helps: the pictures up to it are not even tried.
+    let waits = true
+    while true {
+        from_.next_within(fd, std.time.seconds(5)) catch { _ => { return } }
+        let p = from_.plain.view_of()
+        if p.len == 0 { return }
+        if p[0] == farscreen.wire.HELLO && p.len == 13 {
+            if farscreen.win.Win.video(farscreen.wire.u32_at(p, 1), farscreen.wire.u32_at(p, 5), farscreen.wire.u32_at(p, 9)) != 1 {
+                farscreen.win.Win.say(std.bytes.of_str("farscreen: this PC has no HEVC decoder (HEVC Video Extensions from the Microsoft Store)").view_of())
+                return
+            }
+        } else if p[0] == farscreen.wire.FRAME && p.len > 14 {
+            let seq = farscreen.wire.u32_at(p, 2)
+            // (Shown or not, the Mac hears that we are done with it, or it would wait.)
+            if p[1] != 0 { waits = false }
+            let r = if waits { farscreen.win.Win.skip(seq); 0 } else { farscreen.win.Win.show(p[14..p.len], p[1].to_u32(), seq) }
+            if r < 0 { waits = true; sick.store(true, .Release) }
+            if r > 0 { shown += 1 }
+            bytes += p.len
+        } else if p[0] == farscreen.wire.CURSOR && p.len > 17 {
+            let _ = farscreen.win.Win.cursor(p[17..p.len], farscreen.wire.u32_at(p, 1), farscreen.wire.u32_at(p, 5), farscreen.wire.u32_at(p, 9).to_i32(), farscreen.wire.u32_at(p, 13).to_i32())
+        }
+        let now = std.perf.now_ns()
+        if now - since > 1000000000 {
+            let fps = (shown * 1000000000 + (now - since) / 2) / (now - since)
+            farscreen.win.Win.say(std.bytes.of_str("$name  $fps fps  ${bytes * 8000 / (now - since)} Mbit/s").view_of())
+            shown = 0
+            bytes = 0
+            since = now
+        }
+    }
+}
+
+/// Mouse, keys and what was shown. True when the window was closed.
+priv fn speak(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>) -> bool needs { std.sys.Net, farscreen.win.Win } {
+    let out = ends.out() catch { _ => { return false } }
+    let m = std.bytes.Bytes.new()
+    let e = farscreen.win.Event {}
+    let pinged: u64 = 0
+    while !gone.load(.Acquire) {
+        let r = farscreen.win.Win.event(mut e, 100)
+        if r < 0 { return true }
+        m.clear()
+        if r > 0 { if farscreen.win.ask(e) is .Some(a) { farscreen.wire.put_ask(mut m, a) } }
+        if m.len() > 0 { out.send(fd, m.view_of()) catch { _ => { return false } } }
+        if sick.compare_exchange(true, false, .AcqRel, .Acquire).1 {
+            m.clear()
+            farscreen.wire.put_ask(mut m, .WantKey)
+            out.send(fd, m.view_of()) catch { _ => { return false } }
+        }
+        // (Once a second, so that the Mac knows we are here, and its answer tells us the same.)
+        let now = std.perf.now_ns()
+        if now - pinged > 1000000000 {
+            pinged = now
+            m.clear()
+            farscreen.wire.put_ask(mut m, .Ping { at: now / 1000 })
+            out.send(fd, m.view_of()) catch { _ => { return false } }
+        }
+    }
+    false
+}
+
+/// One visit. True when the window was closed.
+pub fn visit(to: std.sys.SocketAddr, secret: [u8], name: str) -> bool needs { std.sys.Net, std.sys.Random, std.tasks.Tasks, farscreen.win.Win } fails { std.sys.IoError, std.os.Errno, farscreen.link.Broken, std.tasks.Timeout } {
+    let fd = std.sys.Net.connect(to, .Some(std.os.Timespec { sec: 3, nsec: 0 }))?
+    defer std.sys.Net.close_quiet(move fd)
+    let ends = with_timeout(std.time.seconds(5)) { farscreen.link.call(fd, secret)? }
+    farscreen.win.Win.drop()
+    let gone: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+    let sick: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+    scope {
+        let t = fork { hear(fd, ends, gone, sick, name) }
+        let closed = speak(fd, ends, gone, sick)
+        std.sys.Net.shutdown_write(fd) catch { _ => {} }
+        t.join_ok()
+        closed
+    }
+}
+
+priv fn find(name: str, port: u16) -> Option<std.sys.SocketAddr> needs { std.sys.Dns } {
+    if (try std.sys.SocketAddr.parse_ip(name, port)) is .Ok(a) { return .Some(a) }
+    let all = std.sys.Dns.resolve(name) catch { _ => { return .None } }
+    // (A Mac's name in the home network has an address of each kind. The short ones are never tied to one network card.)
+    for h in all { if (try std.sys.SocketAddr.parse_ip(h, port)) is .Ok(a) { if a.is_v4() { return .Some(a) } } }
+    .None
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, farscreen.win.Win, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        if args.len() == 0 { std.sys.Stdio.eprintln("farscreen <the Mac's name or address> [window] [port=47910]"); return 2 }
+        let name = args[0].clone()
+        let port = farscreen.wire.PORT
+        let whole: u32 = 1
+        for a in args.view_of()[1..args.len()] {
+            if a == "window" { whole = 0 }
+            if a.starts_with("port=") { port = std.num.clamp(std.text.parse_u64(a[5..a.len()]) ?? 47910, 1024, 65535).to_u16() }
+        }
+        let secret = farscreen.pair.load() catch { _ => { std.sys.Stdio.eprintln("no key: bring ${farscreen.pair.folder()}/key over from the Mac"); return 1 } }
+        if farscreen.win.Win.open(std.bytes.of_str("farscreen: looking for $name").view_of(), whole) != 1 { std.sys.Stdio.eprintln("no window or no graphics card"); return 1 }
+        let e = farscreen.win.Event {}
+        while true {
+            let why = "farscreen: looking for $name"
+            if find(name, port) is .Some(to) {
+                let closed = visit(to, secret.view_of(), name) catch { farscreen.link.Broken.Stranger => { why = "farscreen: $name has another key"; false }, _ => false }
+                if closed { return 0 }
+            }
+            farscreen.win.Win.say(std.bytes.of_str(why).view_of())
+            // A second between two tries, but closing the window works at once.
+            for _ in 0..10u64 { if farscreen.win.Win.event(mut e, 100) < 0 { return 0 } }
+        }
+        0
+    }
+}

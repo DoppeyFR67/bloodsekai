@@ -6,6 +6,9 @@
 #import <QuartzCore/QuartzCore.h>
 #import <pthread.h>
 #include "far.h"
+#if !__has_feature(objc_arc)
+#error build me with -fobjc-arc
+#endif
 
 // Private classes of CoreGraphics (the same ones virtual-monitor uses).
 @interface CGVirtualDisplayDescriptor : NSObject

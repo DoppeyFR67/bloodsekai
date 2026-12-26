@@ -6,7 +6,7 @@ Package {
     ffi: Ffi {
         symbols: ["far_*", "win_*"]
         macos: Link {
-            c_sources: ["native/mac.m"]
+            c_sources: ["native/mac.m", "native/pane.c"]
             include_dirs: ["native"]
             c_flags: ["-fobjc-arc", "-O2", "-Wno-deprecated-declarations"]
             frameworks: ["AppKit", "CoreGraphics", "CoreMedia", "CoreVideo", "Foundation", "QuartzCore", "ScreenCaptureKit", "VideoToolbox"]

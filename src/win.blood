@@ -1,0 +1,29 @@
+/// Windows as a service. The other side is native/win.c, the contract native/far.h.
+namespace farscreen.win
+
+@repr(C) @derive(Copy)
+pub struct Event { kind: u32 = 0, x: f32 = 0.0, y: f32 = 0.0, a: u32 = 0, b: u32 = 0, c: u32 = 0, dx: i32 = 0, dy: i32 = 0, at: u64 = 0 }
+
+pub shareable extern service Win {
+    fn open(title: [u8], fullscreen: u32) -> i32 = "win_open"
+    fn video(wide: u32, high: u32, hz: u32) -> i32 = "win_video"
+    fn show(data: [u8], key: u32, seq: u32) -> i32 = "win_show"
+    fn cursor(rgba: [u8], w: u32, h: u32, hot_x: i32, hot_y: i32) -> i32 = "win_cursor"
+    fn event(mut out: Event, wait_ms: u32) -> i32 = "win_event"
+    fn skip(seq: u32) = "win_skip"
+    fn drop() = "win_drop"
+    fn say(text: [u8]) = "win_say"
+}
+
+/// What the window tells, in the words of the road.
+pub fn ask(e: Event) -> Option<farscreen.wire.Ask> {
+    match e.kind {
+        16 => .Some(.Move { x: e.x, y: e.y })
+        17 => .Some(.Button { n: e.a, down: e.b != 0, x: e.x, y: e.y })
+        18 => .Some(.Wheel { dx: e.dx, dy: e.dy })
+        19 => .Some(.Key { scan: e.a, down: e.b != 0, again: e.c != 0 })
+        20 => .Some(.Release)
+        21 => .Some(.Ack { seq: e.a })
+        _ => .None
+    }
+}

@@ -32,5 +32,6 @@ int32_t win_video(uint32_t wide, uint32_t high, uint32_t hz);
 int32_t win_show(const uint8_t *data, size_t n, uint32_t key, uint32_t seq);   // 1 shown, 0 nothing came out, -1 broken: ask for a new start
 int32_t win_cursor(const uint8_t *rgba, size_t n, uint32_t w, uint32_t h, int32_t hot_x, int32_t hot_y);
 int32_t win_event(WinEvent *out, uint32_t wait_ms);    // 1 event, 0 nothing in time, -1 the window was closed
+void win_skip(uint32_t seq);            // a picture that is not shown, so that the Mac does not wait for it
 void win_drop(void);                   // forget what is waiting (a new connection starts clean)
 void win_say(const uint8_t *text, size_t n);           // title of the window
