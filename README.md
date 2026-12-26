@@ -39,6 +39,8 @@ Keys: Ctrl is Command, the Windows key is Control, **Win+Space is Spotlight, Alt
 | GuluGuluBeam's way of using the encoder, 4K (the encoder alone) | 63 |
 
 - The difference: Apple's "low latency rate control" is off. Two pictures in the chip at once is best (three: slower and later).
+- 27 December: `SpatialAdaptiveQPLevel` 0 makes the chip about 6 % faster at the same sharpness (encoder alone, 4K: 228 to 236 fps for 184 to 213). Whole path, measured while a PC was connected and took its part of the chip, best second: 162 and 200 for 158 and 136. Not yet measured on the PC.
+- Tried and no faster: the picture in 2 halves or 4 strips, H.264 (a third of the speed or so), three or four pictures at once, compressed input, every `ThroughputMode` and `MotionEstimationSearchMode`, `RealTime` off. No AV1 encoder on the M6. 3200x1800 has room to spare (240 fps even with the chip shared).
 - The hardest pictures need about 200 Mbit/s, whatever `mbit` says: the chip does not go lower. Its hard limit (`DataRateLimits`) costs a third of the speed.
 - On a slow network there are fewer pictures, not late ones (`full` in `native/mac.m`). A cable at the Mac would make it steadier.
 

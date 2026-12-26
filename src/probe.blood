@@ -20,6 +20,10 @@ priv fn try_it(secret: [u8], seconds: u64, port: u16, file: str, slow: i64) need
     let round: u64 = 0
     let pointers: u64 = 0
     let said = false
+    // The fullest second: what comes before and after the moving thing does not count.
+    let second: u64 = 0
+    let in_it: u64 = 0
+    let best: u64 = 0
     while true {
         from_.next(fd)?
         let p = from_.plain.view_of()
@@ -31,6 +35,8 @@ priv fn try_it(secret: [u8], seconds: u64, port: u16, file: str, slow: i64) need
                 if begin == 0 { begin = now }
                 if last != 0 && seq != last + 1 { gaps += 1 }
                 last = seq
+                if now - second >= 1000000 { best = std.num.max(best, in_it); in_it = 0; second = now }
+                in_it += 1
                 if p[1] != 0 { keys += 1 }
                 ages.push(now - std.num.min(now, farscreen.wire.u64_at(p, 6)))
                 bytes += p.len
@@ -41,7 +47,8 @@ priv fn try_it(secret: [u8], seconds: u64, port: u16, file: str, slow: i64) need
                 out.send(fd, m.view_of())?
             }
             farscreen.wire.CURSOR => { pointers += 1 }
-            _ => { round = now - farscreen.wire.u64_at(p, 1) }
+            farscreen.wire.PONG => { round = now - farscreen.wire.u64_at(p, 1) }
+            _ => {}
         }
         if now - pinged > 1000000 {
             pinged = now
@@ -63,7 +70,7 @@ priv fn try_it(secret: [u8], seconds: u64, port: u16, file: str, slow: i64) need
     let n = ages.len()
     ages.sort()
     let long = farscreen.mac.Mac.now() - begin
-    std.sys.Stdio.eprintln("$n pictures, ${n * 1000000 / long} fps, ${bytes * 8 / long} Mbit/s, age middle ${ages[n / 2]} us, 95 of 100 below ${ages[n * 95 / 100]} us, $keys key, $gaps gaps, $pointers pointers, echo $round us")
+    std.sys.Stdio.eprintln("$n pictures, ${n * 1000000 / long} fps ($best in the best second), ${bytes * 8 / long} Mbit/s, age middle ${ages[n / 2]} us, 95 of 100 below ${ages[n * 95 / 100]} us, $keys key, $gaps gaps, $pointers pointers, echo $round us")
     if file.len() > 0 { std.sys.Fs.write(file, keep.into_vec())? }
 }
 
