@@ -10,6 +10,8 @@ See the Mac on the Windows PC and use it with the PC's mouse and keyboard, in 4K
     build/farscreen allow     # once: Screen Recording and Accessibility, for the program that starts it
     build/farscreen serve     # words: 4k 1440p 1080p hz=240 mbit=150 port=47910 own mac-keys local told
 
+**Farscreen.app** (`app/build.sh` builds it, signs it and puts it into `~/Applications`) sits in the menu bar, runs `serve`, starts it again when it ends, and starts with the Mac (Start at Login in its menu). It has to be on the inner disk: nothing on the Seagate can start at login. It needs Screen Recording and Accessibility once; always sign it with the same identity, or macOS asks again. Its log: `~/Library/Logs/Farscreen.log`. Only one server can have the port: turn the app off in its menu before starting `serve` by hand.
+
 The PC sees the screens the Mac has; nothing on the Mac moves. Only "Add an extra screen" (or `own`) plugs in a 4K 240 Hz one that exists in software and goes when the PC goes.
 
 For trying things here: `blood build farscreen.look.main -o build/rehearse`, `blood build farscreen.probe.main -o build/probe`, and `build/pattern` from `tools/pattern.m` (clang with Cocoa, Metal, QuartzCore).
@@ -47,10 +49,11 @@ Keys: Ctrl is Command, the Windows key is Control, **Win+Space is Spotlight, Alt
 | `src/link.blood` | the road: only who has the key file gets on it. X25519 and the shared key, HMAC proofs, AES-256-GCM, a fresh key for every visit |
 | `src/hands.blood`, `keys.blood` | clicks, held keys, wheel, PC keys to Mac keys; lets go of everything when the PC is gone |
 | `src/serve.blood`, `mac.blood`, `native/mac.m` | the Mac: screen, capture, HEVC, mouse and keys |
+| `app/` | Farscreen.app for the menu bar |
 | `src/look.blood`, `win.blood`, `native/win.c` | the PC: window, decoder, mouse and keys |
 | `native/ui.cpp`, `ui.h` | what it draws itself: bar, overview, words (Direct2D; `plan` says where everything is, for drawing and for clicking) |
 | `src/probe.blood`, `native/pane.c`, `tools/` | for trying: a counting receiver, a pretend window, something that moves |
 
 ScreenCaptureKit must never be started from the main thread while that waits (`far_choose`): it would never answer.
 
-Known: `serve` has to be started by hand after a restart of the Mac. A pointer moved with the Mac's own mouse is not seen on the PC. No sound. One PC at a time.
+Known: a pointer moved with the Mac's own mouse is not seen on the PC. No sound. One PC at a time.

@@ -26,6 +26,8 @@
 - (instancetype)initWithDescriptor:(CGVirtualDisplayDescriptor *)d; - (BOOL)applySettings:(CGVirtualDisplaySettings *)s; @property(readonly) unsigned displayID;
 @end
 
+// Started by Farscreen.app: when that is gone, so are we.
+__attribute__((constructor)) static void with_parent(void) { if (!getenv("FARSCREEN_CHILD")) return; static dispatch_source_t s; pid_t p = getppid(); s = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, p, DISPATCH_PROC_EXIT, dispatch_get_global_queue(0, 0)); dispatch_source_set_event_handler(s, ^{ _exit(0); }); dispatch_resume(s); if (getppid() != p) _exit(0); }
 uint64_t far_now(void) { return (uint64_t)(CACurrentMediaTime() * 1e6); }
 int32_t far_allowed(void) { return (CGPreflightScreenCaptureAccess() ? 1 : 0) | (CGPreflightPostEventAccess() ? 2 : 0); }
 int32_t far_ask(void) { if (!CGPreflightScreenCaptureAccess()) CGRequestScreenCaptureAccess(); if (!CGPreflightPostEventAccess()) CGRequestPostEventAccess(); return far_allowed(); }
