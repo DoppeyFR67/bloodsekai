@@ -195,7 +195,7 @@ On an M6 Mac with everything on the screen moving, which is the hardest case:
 | 4K, on the PC, over real Wi-Fi (about 207 Mbit/s) | **198** |
 | 4K, whole path on the Mac alone | 180 to 207 |
 | 1440p | **230** |
-| 4K, our earlier way of using the same encoder | 63 |
+| 4K, our earlier way of using the encoder (the encoder alone) | 63 |
 
 What made the difference:
 
@@ -237,7 +237,7 @@ The Mac's server can also be started by hand, with words for what you want:
 
 ```sh
 build/farscreen serve 4k hz=240 mbit=150 port=47910
-#   4k | 1440p | 1080p    size of the extra screen
+#   4k | 1440p | 1080p    largest picture, and the size of the extra screen
 #   smooth                3200x1800 pictures, more of them
 #   own                   begin with an extra screen
 #   mac-keys              Ctrl stays Ctrl

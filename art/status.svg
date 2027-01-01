@@ -12,6 +12,7 @@
 <path class="glow" d="M50 24H1176V550L1150 576H24V50Z" fill="none" stroke="#FF5263" stroke-width="8" filter="url(#f)"/>
 <path d="M50 24H1176V550L1150 576H24V50Z" fill="url(#g)" stroke="#FF5263" stroke-width="2.5"/>
 <path d="M36 90V56L56 36H110M1164 510V545L1145 564H1090" fill="none" stroke="#FF5263" stroke-width="5"/>
+<rect class="scan" x="28" y="30" width="1144" height="2" fill="url(#s)" opacity=".45"/>
 <text x="606" y="96" class="t" text-anchor="middle">STATUS</text><path d="M200 126H1000" stroke="url(#s)" stroke-width="3"/>
 <path d="M525 160V530" stroke="#282B34"/>
 <text x="70" y="190" class="k">NAME</text><text x="230" y="190" class="n">Farscreen</text><path d="M70 206H490" stroke="#282B34"/><text x="70" y="242" class="k">RACE</text><text x="230" y="242" class="n">Remote control app</text><path d="M70 258H490" stroke="#282B34"/><text x="70" y="294" class="k">CLASS</text><text x="230" y="294" class="n">Screen Summoner</text><path d="M70 310H490" stroke="#282B34"/><text x="70" y="346" class="k">ELEMENT</text><text x="230" y="346" class="n">Blood</text><path d="M70 362H490" stroke="#282B34"/><text x="70" y="398" class="k">LEVEL</text><text x="230" y="398" class="n">0.1.0</text><path d="M70 414H490" stroke="#282B34"/><text x="70" y="450" class="k">PARTY LIMIT</text><text x="230" y="450" class="n">1 PC</text><path d="M70 466H490" stroke="#282B34"/><text x="70" y="502" class="k">CURSE</text><text x="230" y="502" class="n">Silence (no sound yet)</text><path d="M70 518H490" stroke="#282B34"/><g><text x="560" y="190" class="l">SPEED, 4K over Wi-Fi</text><text x="1130" y="190" class="v" text-anchor="end">198 fps</text>
@@ -20,6 +21,5 @@
 <rect x="560" y="346" width="570" height="12" rx="6" fill="#282B34"/><rect x="560" y="346" width="570" height="12" rx="6" fill="#FF5263"/><svg x="560" y="346" width="570" height="12"><rect class="b" style="animation-delay:0.6s" x="-90" width="90" height="12" fill="url(#w)"/></svg></g><g><text x="560" y="406" class="l">DEFENSE</text><text x="1130" y="406" class="v" text-anchor="end">AES-256-GCM</text>
 <rect x="560" y="418" width="570" height="12" rx="6" fill="#282B34"/><rect x="560" y="418" width="570" height="12" rx="6" fill="#7FB4FF"/><svg x="560" y="418" width="570" height="12"><rect class="b" style="animation-delay:0.8s" x="-90" width="90" height="12" fill="url(#w)"/></svg></g><g><text x="560" y="478" class="l">TESTS PASSED</text><text x="1130" y="478" class="v" text-anchor="end">11 / 11</text>
 <rect x="560" y="490" width="570" height="12" rx="6" fill="#282B34"/><rect x="560" y="490" width="570" height="12" rx="6" fill="#7FB4FF"/><svg x="560" y="490" width="570" height="12"><rect class="b" style="animation-delay:1.0s" x="-90" width="90" height="12" fill="url(#w)"/></svg></g>
-<rect class="scan" x="28" y="30" width="1144" height="2" fill="url(#s)"/>
 <path class="blink" d="M588 536l12 14 12-14z" fill="#FF5263"/>
 </svg>
