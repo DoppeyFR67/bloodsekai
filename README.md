@@ -14,6 +14,7 @@
 ![Up to 240 Hz](https://img.shields.io/badge/up_to-240_HZ-FF5263?style=for-the-badge&labelColor=0F1014)
 ![AES-256-GCM](https://img.shields.io/badge/sealed_with-AES--256--GCM-5B8DEF?style=for-the-badge&labelColor=0F1014)
 ![11 of 11 tests pass](https://img.shields.io/badge/tests-11_%2F_11-5B8DEF?style=for-the-badge&labelColor=0F1014)
+[![MIT license](https://img.shields.io/badge/license-MIT-FFC83D?style=for-the-badge&labelColor=0F1014)](LICENSE)
 
 ### Your Mac's screens. Your Windows PC. 4K at nearly 200 fps. Over Wi-Fi.
 
@@ -275,6 +276,9 @@ Blood, the language, plus isekai, the genre where a truck sends you to another w
 
 **And the long title?**
 That is the full light novel title. Say it in one breath and you gain a level.
+
+**Can I use it, change it, ship it?**
+Yes. It is [MIT](LICENSE): do what you like, keep the license text with it.
 
 **Does it work from Mac to Windows too?**
 Not in this volume.
