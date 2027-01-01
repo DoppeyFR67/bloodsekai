@@ -1,64 +1,276 @@
-# Farscreen
-See the Mac on the Windows PC and use it with the PC's mouse and keyboard, in 4K at up to 240 pictures a second. Written in Blood (pinned to 0.0.23); one thin native file for each system.
+<div align="center">
 
-**State, 26 December 2026, evening:** both sides work. On the PC it is a proper program: its own title bar, a tab for every screen of the Mac, an overview with live small pictures ("All screens"), an extra screen on request, whole screen, a choice of keyboard, an icon on the desktop. 4K at about 200 fps over the Wi-Fi with everything moving. **Not yet confirmed by the user:** the keys from the PC (Win+Space, Alt+Tab and so on; tested only as far as the tests go).
+<img src="art/banner.png" alt="Reincarnated in the Blood programming language as a Windows to Mac remote control app. Light novel cover: a small living monitor with a red screen and a crimson cape raises a giant mouse cursor as a sword." width="100%">
 
-## On the Mac
-    . ./env.sh; blood check && blood test
-    blood build farscreen.serve.main -o build/farscreen
-    build/farscreen pair      # once: makes ~/.config/farscreen/key
-    build/farscreen allow     # once: Screen Recording and Accessibility, for the program that starts it
-    build/farscreen serve     # words: 4k 1440p 1080p smooth hz=240 mbit=150 port=47910 own mac-keys local told
+<br>
 
-**Farscreen.app** (`app/build.sh` builds it, signs it and puts it into `~/Applications`) sits in the menu bar, runs `serve`, starts it again when it ends, and starts with the Mac (Start at Login in its menu). It has to be on the inner disk: nothing on the Seagate can start at login. It needs Screen Recording and Accessibility once; always sign it with the same identity, or macOS asks again. Its log: `~/Library/Logs/Farscreen.log`. Only one server can have the port: turn the app off in its menu before starting `serve` by hand.
+[![Written in Blood](https://img.shields.io/badge/written_in-BLOOD_🩸-B3182B?style=for-the-badge&labelColor=0F1014)](https://github.com/anomalyco/blood)
+![198 fps in 4K](https://img.shields.io/badge/4K-198_FPS-FF5263?style=for-the-badge&labelColor=0F1014)
+![Up to 240 Hz](https://img.shields.io/badge/up_to-240_HZ-FF5263?style=for-the-badge&labelColor=0F1014)
+![AES-256-GCM](https://img.shields.io/badge/sealed_with-AES--256--GCM-5B8DEF?style=for-the-badge&labelColor=0F1014)
+![11 of 11 tests pass](https://img.shields.io/badge/tests-11_%2F_11-5B8DEF?style=for-the-badge&labelColor=0F1014)
 
-The PC sees the screens the Mac has; nothing on the Mac moves. Only "Add an extra screen" (or `own`) plugs in a 4K 240 Hz one that exists in software and goes when the PC goes.
+### Your Mac's screens. Your Windows PC. 4K at nearly 200 fps. Over Wi-Fi.
 
-For trying things here: `blood build farscreen.look.main -o build/rehearse`, `blood build farscreen.probe.main -o build/probe`, and `build/pattern` from `tools/pattern.m` (clang with Cocoa, Metal, QuartzCore).
+**[⚔️ Begin the quest](#️-the-summoning-ritual)** &nbsp;·&nbsp; **[✨ Skills](#-unique-skills)** &nbsp;·&nbsp; **[⌨️ Spellbook](#️-the-spellbook)** &nbsp;·&nbsp; **[🧪 Forbidden knowledge](#-forbidden-knowledge-the-technical-part)**
 
-## On the PC
-It is in `K:\farscreen`; Blood 0.0.23, Clang 23.1.7 (unpacked, not installed) and the cache are in `K:\Tools`. Headers and libraries come from the Visual Studio 2019 Build Tools.
+<a href="https://github.com/DoppeyFR67/Reincarnated-in-the-Blood-programming-language-as-a-windows-to-mac-remote-control-app"><img src="https://img.shields.io/badge/⭐_Star_this_repo-grant_it_EXP-FFC83D?style=for-the-badge&labelColor=0F1014" alt="Star this repo, grant it EXP"></a>
 
-    build.cmd                  # farscreen.exe with its icon
-    env.cmd & blood test
+</div>
 
-Start: "Farscreen" on the desktop or in the Start menu. It keeps in `%USERPROFILE%\.config\farscreen`: `key` (bring it over only by ssh), `mac` (the Mac's name), `settings.ini` (window, last screen, keyboard, fps). A second start brings the first window to the front.
+<img src="art/drip.svg" alt="" width="100%">
 
-From the Mac over ssh there is no desktop to open a window on: start it through a one-time task with `schtasks /it`, and set `FARSCREEN_LOG=1` (fps on stderr, the window opens behind the others and takes no keys). `tools/uitest.sh steps.ps1` does all that from the Mac: it presses things in the window and brings pictures of it back. On the Mac `serve told` leaves the screens alone and touches nothing.
+## 📖 Synopsis
 
-**Still to try:** AltGr characters, right Shift, Windows key, Alt+Tab, wheel, double click, dragging, another window in front while a key is held, pulling the network.
+<img src="art/mascot.png" alt="The hero: a small monitor with a red screen, a crimson cape and a mouse cursor for a sword" width="260" align="right">
 
-Keys: Ctrl is Command, the Windows key is Control, **Win+Space is Spotlight, Alt+Tab changes the Mac's program** (`Hands.lend`); or "Win works as Cmd" in the overview. With Ctrl+Alt+Shift: **1 to 9** or the arrows another screen, **S** the overview, **F** window or whole screen, **Z** mouse and keys stay on the PC until one clicks into the picture, **Q** the end. In whole screen the bar comes when the pointer rests on the red mark at the top in the middle.
+I was an ordinary screen sharing idea. Blurry. Laggy. Sixty frames on a good day.
 
-## Measured on the M6 (everything on the screen moves, which is the hardest case)
-| | fps |
+Then a truck hit me.
+
+When I opened my eyes I was in another world, one where everything is written in **Blood**. A goddess looked at my stats, sighed, and handed me a single cheat skill:
+
+> *"You may show any Mac on any Windows PC. In 4K. At 198 frames per second. Now please leave, there is a queue."*
+
+So now I live in a title bar. My name is **Farscreen**. I put your Mac's screens on your PC, and your PC's mouse and keyboard on your Mac, so fast you forget there are two computers.
+
+**This is my story.**
+
+<br clear="right">
+
+<img src="art/status.svg" alt="Status window. Name: Farscreen. Class: Screen Summoner. 198 fps in 4K over Wi-Fi, 230 fps in 1440p, up to 240 Hz, AES-256-GCM, 11 of 11 tests passed. Curse: no sound yet." width="100%">
+
+## ✨ Unique skills
+
+| | Skill | What it does |
+|:---:|---|---|
+| ⚡ | **Godspeed** | 4K at **198 fps** over real Wi-Fi, with *everything* on the screen moving. That was the hard mode test. |
+| 🪟 | **All-Seeing Eye** | Every screen of your Mac is a tab. The overview shows all of them as small live pictures. |
+| 👻 | **Summon: Phantom Display** | One click conjures an extra 4K 240 Hz screen that exists only in software. It vanishes when you leave. |
+| 🧠 | **Muscle Memory** | Ctrl acts as Cmd. Win+Space opens Spotlight. Alt+Tab switches Mac apps. Your fingers never find out. |
+| 🛡️ | **Blood Pact** | Both machines share one secret key. Strangers do not get an error message. They get silence. |
+| 🫳 | **Graceful Death** | Connection gone? Every held key and mouse button on the Mac is let go. No haunted Shift key. |
+| 🎚️ | **Smoother Mode** | Trade a little sharpness for even more frames, from the Mac's menu bar. |
+| 🪶 | **Featherweight** | The Windows app is one `.exe` of **under 1 MB**. No Electron was reincarnated in the making of this app. |
+
+<img src="art/drip.svg" alt="" width="100%">
+
+## ⚔️ The summoning ritual
+
+**Your party:** a Mac with Apple Silicon (macOS 15 or newer), a PC with Windows 10 or 11, and one network for both.
+There are no ready-made downloads yet, so you forge it yourself.
+
+> [!TIP]
+> The name of this repo is longer than some apps. Save your `PATH` and clone it as `farscreen`:
+> ```sh
+> git clone https://github.com/DoppeyFR67/Reincarnated-in-the-Blood-programming-language-as-a-windows-to-mac-remote-control-app.git farscreen
+> ```
+
+### Chapter 1: Awaken the Mac 🍎
+
+```sh
+# Blood, exactly this version: the language is young and changes fast
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.23
+export PATH="$HOME/.blood/bin:$PATH"
+
+cd farscreen
+mkdir -p build
+app/build.sh                 # forges Farscreen.app into ~/Applications
+build/farscreen pair         # makes the secret key, once
+open ~/Applications/Farscreen.app
+```
+
+Say yes to **Screen Recording** and **Accessibility**. Farscreen now lives in your menu bar and starts with your Mac.
+
+### Chapter 2: Forge the blade on Windows 🪟
+
+You need [Blood 0.0.23 for Windows](https://github.com/anomalyco/blood/releases/tag/v0.0.23), Clang 16 or newer and the Visual Studio 2019 Build Tools. Another edition? Change the one path in `env.cmd`.
+
+```bat
+cd farscreen
+.\build.cmd
+```
+
+Out comes `farscreen.exe`, icon and all. If it says it cannot decode the picture, get the *HEVC Video Extensions* from the Microsoft Store.
+
+### Chapter 3: The blood pact 🩸
+
+Carry the key from the Mac to the PC, over ssh and nothing else, and tell Farscreen which Mac is yours:
+
+```powershell
+mkdir $HOME\.config\farscreen -Force
+scp you@your-mac.local:.config/farscreen/key $HOME\.config\farscreen\key
+"your-mac.local" | Set-Content $HOME\.config\farscreen\mac
+.\farscreen.exe
+```
+
+**The gate opens.** Pick a screen and go. 🎉
+
+## ⌨️ The spellbook
+
+| Cast | Effect |
 |---|---|
-| 4K, on the PC, over the real Wi-Fi (about 207 Mbit/s) | 198 |
-| 4K, through the sealed road on this Mac | 180 to 207 |
-| 1440p | 230 |
-| GuluGuluBeam's way of using the encoder, 4K (the encoder alone) | 63 |
+| <kbd>Ctrl</kbd> + anything | <kbd>⌘ Cmd</kbd> + anything |
+| <kbd>Win</kbd> + <kbd>Space</kbd> | Spotlight |
+| <kbd>Alt</kbd> + <kbd>Tab</kbd> | Switch between Mac apps |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>…<kbd>9</kbd> or arrows | Jump to another Mac screen |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Overview of all screens |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Window or full screen |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Mouse and keys stay on the PC until you click the picture |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>Q</kbd> | Quit |
 
-- The difference: Apple's "low latency rate control" is off. Two pictures in the chip at once is best (three: slower and later).
-- 27 December: `SpatialAdaptiveQPLevel` 0 makes the chip about 6 % faster at the same sharpness (encoder alone, 4K: 228 to 236 fps for 184 to 213). Whole path, measured while a PC was connected and took its part of the chip, best second: 162 and 200 for 158 and 136. Not yet measured on the PC.
-- **Smoother** (`serve smooth`, or the menu of Farscreen.app; off by default): the screens stay 4K, the pictures of them are 3200x1800, a little softer. Whole path at the worst moment, the graphics chip busy with something else and a PC connected: old 108 and 147 fps, now 165 and 172, smoother 184 and 186.
-- Measured stage by stage: capture 238 fps, copying next to nothing, every wait is for the video chip. In 4K there is nothing left to gain but fewer pixels.
-- `build/probe` only says something when a picture comes: keep the pattern moving longer than the probe runs, or the Mac hangs up after five seconds.
-- Tried and no faster: the picture in 2 halves or 4 strips, H.264 (a third of the speed or so), three or four pictures at once, compressed input, every `ThroughputMode` and `MotionEstimationSearchMode`, `RealTime` off, temporal layers, slices, coarser pictures (`MinAllowedFrameQP`), `Priority`. No AV1 encoder on the M6. 3200x1800 has room to spare (240 fps even with the chip shared).
-- The hardest pictures need about 200 Mbit/s, whatever `mbit` says: the chip does not go lower. Its hard limit (`DataRateLimits`) costs a third of the speed.
-- On a slow network there are fewer pictures, not late ones (`full` in `native/mac.m`). A cable at the Mac would make it steadier.
+Prefer the Windows key as Cmd? There is a switch for that in the overview.
 
-## How it is built
+## 💀 Known weaknesses
+
+Every hero has some. Better you hear them from me:
+
+- **Silence.** No sound yet.
+- **Solo player.** One PC at a time.
+- **Invisible hand.** If someone moves the Mac's *own* mouse, you don't see that pointer on the PC.
+- **Untested spells.** The keyboard tricks pass their automated tests, but AltGr characters, dragging and a few others still need a proper beating by hand.
+- **Young magic.** Blood itself is early pre-alpha, and its authors say so loudly. Keep Farscreen in your home network, not on the open internet.
+
+<img src="art/drip.svg" alt="" width="100%">
+
+## 🧪 Forbidden knowledge (the technical part)
+
+*You have entered the restricted section of the library. The jokes get quieter here.*
+
+### How it flows
+
+```mermaid
+flowchart LR
+    subgraph MAC["🍎 Mac"]
+        A["ScreenCaptureKit"] --> B["HEVC encoder<br/>VideoToolbox"]
+        K["Mouse and keys<br/>CGEvent"]
+    end
+    subgraph ROAD["🩸 Sealed road, TCP 47910"]
+        R["AES-256-GCM<br/>one key per direction"]
+    end
+    subgraph PC["🪟 Windows PC"]
+        C["HEVC decoder<br/>Media Foundation"] --> D["Direct3D 11<br/>and Direct2D"]
+        I["Mouse and keyboard"]
+    end
+    B --> R --> C
+    I --> R --> K
+```
+
+The logic is Blood. Each system gets one thin native layer: Objective-C on the Mac, C and C++ on Windows.
+
+<details>
+<summary><b>🛡️ The blood pact, in detail</b></summary>
+<br>
+
+Whoever is on this connection can type on your Mac, so nobody gets on it without the key file.
+
+```mermaid
+sequenceDiagram
+    participant PC as 🪟 PC
+    participant Mac as 🍎 Mac
+    PC->>Mac: new public key, 16 random bytes, proof 1
+    Note over Mac: Wrong proof? Say nothing, hang up.
+    Mac->>PC: new public key, 16 random bytes, proof 2
+    PC->>Mac: proof 3
+    Note over PC,Mac: Fresh keys for this visit, one per direction
+```
+
+- **Proofs** are HMAC-SHA256 with the shared 32-byte key over everything said so far.
+- **Session keys** come from X25519 *and* the shared key through HKDF, so a key file stolen later does not open what was recorded earlier.
+- **Records** are AES-256-GCM with the record number as the nonce.
+- The third proof stops someone from replaying an old greeting.
+
+Homemade protocol, standard building blocks, no outside audit. See [`src/link.blood`](src/link.blood).
+
+</details>
+
+<details>
+<summary><b>⚡ The speed, measured</b></summary>
+<br>
+
+On an M6 Mac with everything on the screen moving, which is the hardest case:
+
+| | fps |
+|---|---:|
+| 4K, on the PC, over real Wi-Fi (about 207 Mbit/s) | **198** |
+| 4K, whole path on the Mac alone | 180 to 207 |
+| 1440p | **230** |
+| 4K, our earlier way of using the same encoder | 63 |
+
+What made the difference:
+
+- Apple's "low latency rate control" is **off**. Yes, off.
+- Exactly two pictures in the video chip at once. Three is slower *and* later.
+- On a slow network you get fewer pictures, not late ones.
+
+What we tried that was no faster: splitting the picture into halves or strips, H.264, three or four pictures at once, compressed input, temporal layers, slices, and every throughput and motion search mode there is. The full list is in the [developer notes](docs/NOTES.md).
+
+</details>
+
+<details>
+<summary><b>🗺️ Map of the realm</b></summary>
+<br>
+
 | Where | What |
 |---|---|
-| `src/wire.blood` | the messages |
-| `src/link.blood` | the road: only who has the key file gets on it. X25519 and the shared key, HMAC proofs, AES-256-GCM, a fresh key for every visit |
-| `src/hands.blood`, `keys.blood` | clicks, held keys, wheel, PC keys to Mac keys; lets go of everything when the PC is gone |
-| `src/serve.blood`, `mac.blood`, `native/mac.m` | the Mac: screen, capture, HEVC, mouse and keys |
-| `app/` | Farscreen.app for the menu bar |
-| `src/look.blood`, `win.blood`, `native/win.c` | the PC: window, decoder, mouse and keys |
-| `native/ui.cpp`, `ui.h` | what it draws itself: bar, overview, words (Direct2D; `plan` says where everything is, for drawing and for clicking) |
-| `src/probe.blood`, `native/pane.c`, `tools/` | for trying: a counting receiver, a pretend window, something that moves |
+| [`src/wire.blood`](src/wire.blood) | The messages |
+| [`src/link.blood`](src/link.blood) | The sealed road: greeting, keys, encryption |
+| [`src/hands.blood`](src/hands.blood), [`keys.blood`](src/keys.blood) | Clicks, held keys, wheel, PC keys to Mac keys |
+| [`src/serve.blood`](src/serve.blood), [`mac.blood`](src/mac.blood), [`native/mac.m`](native/mac.m) | The Mac side: screens, capture, HEVC, input |
+| [`src/look.blood`](src/look.blood), [`win.blood`](src/win.blood), [`native/win.c`](native/win.c) | The PC side: window, decoder, input |
+| [`native/ui.cpp`](native/ui.cpp) | Title bar and overview, drawn with Direct2D |
+| [`app/`](app) | Farscreen.app for the Mac's menu bar |
+| [`tools/`](tools), [`src/probe.blood`](src/probe.blood) | Rehearsals, measuring, icons |
 
-ScreenCaptureKit must never be started from the main thread while that waits (`far_choose`): it would never answer.
+</details>
 
-Known: a pointer moved with the Mac's own mouse is not seen on the PC. No sound. One PC at a time.
+<details>
+<summary><b>🔧 Training grounds (development)</b></summary>
+<br>
+
+```sh
+. ./env.sh                   # on Windows: env.cmd
+blood check && blood test    # 11 tests, no second computer needed
+```
+
+The Mac's server can also be started by hand, with words for what you want:
+
+```sh
+build/farscreen serve 4k hz=240 mbit=150 port=47910
+#   4k | 1440p | 1080p    size of the extra screen
+#   smooth                3200x1800 pictures, more of them
+#   own                   begin with an extra screen
+#   mac-keys              Ctrl stays Ctrl
+#   local                 only this Mac may connect
+#   told                  say what mouse and keys would do, touch nothing
+```
+
+Everything else, including what was learned the hard way, is in the [developer notes](docs/NOTES.md).
+
+</details>
+
+## ❓ Questions from the guild
+
+**Why is the name like that?**
+All the short ones were taken. This one was not.
+
+**What do I call it in conversation?**
+Farscreen. Or the full title, in one breath, if you respect it.
+
+**Does it work from Mac to Windows too?**
+Not in this volume.
+
+<img src="art/drip.svg" alt="" width="100%">
+
+<div align="center">
+
+### If this made your Mac feel one desk closer, leave a ⭐
+
+*The author gains 1 EXP per star. The app gains self-esteem.*
+
+<sub>Built with <a href="https://github.com/anomalyco/blood">Blood</a>. Key table values follow Chromium's <code>dom_code_data.inc</code>.<br>
+An independent project, not affiliated with Apple, Microsoft or the makers of Blood. No trucks were harmed.</sub>
+
+**To be continued in Volume 2…**
+
+</div>
