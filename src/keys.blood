@@ -1,6 +1,6 @@
 /// Which key of a Mac keyboard a key of a PC keyboard is. Scancodes as Windows gives them, 0xe000 added for the "extended" ones.
 /// (Table from GuluGuluBeam, whose values follow Chromium's dom_code_data.inc.)
-namespace farscreen.keys
+namespace bloodsekai.keys
 
 @derive(Copy)
 pub struct Key { scan: u32, code: u32 }
@@ -135,7 +135,7 @@ const TABLE: [Key; 120] = [
     Key { scan: 0xe05c, code: 0x36 },  // Right Windows → Right Command
 ]
 
-/// Modifiers in the order of the bits in `farscreen.hands.Hands.mods`: Control, Shift, Option, Command, left then right, as Mac key codes.
+/// Modifiers in the order of the bits in `bloodsekai.hands.Hands.mods`: Control, Shift, Option, Command, left then right, as Mac key codes.
 pub const MODIFIERS: [u32; 8] = [0x3b, 0x38, 0x3a, 0x37, 0x3e, 0x3c, 0x3d, 0x36]
 
 pub fn mac_code(scan: u32) -> Option<u32> {

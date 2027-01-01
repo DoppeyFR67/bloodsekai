@@ -1,4 +1,4 @@
-// What Farscreen draws itself on the PC: the bar with the Mac's screens, the overview, the words when there is no Mac. ui.cpp draws (Direct2D), win.c decides.
+// What Bloodsekai draws itself on the PC: the bar with the Mac's screens, the overview, the words when there is no Mac. ui.cpp draws (Direct2D), win.c decides.
 #pragma once
 #include <windows.h>
 #include <d3d11.h>

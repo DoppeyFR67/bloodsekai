@@ -1,4 +1,4 @@
-// The icon, drawn: swift tools/icon.swift art/farscreen.ico
+// The icon, drawn: swift tools/icon.swift art/bloodsekai.ico
 import AppKit
 func png(_ n: Int) -> Data {
     let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: n, pixelsHigh: n, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

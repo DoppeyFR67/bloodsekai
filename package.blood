@@ -1,8 +1,8 @@
 Package {
-    name: "farscreen"
+    name: "bloodsekai"
     version: "0.1.0"
     toolchain: "0.0.23"
-    entry: "farscreen.serve.main"
+    entry: "bloodsekai.serve.main"
     ffi: Ffi {
         symbols: ["far_*", "win_*"]
         macos: Link {

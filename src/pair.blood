@@ -1,5 +1,5 @@
-/// The key both machines have: 32 bytes by chance in ~/.config/farscreen/key, as 64 letters. `farscreen pair` makes it on the Mac; it goes to the PC over ssh, never over this program.
-namespace farscreen.pair
+/// The key both machines have: 32 bytes by chance in ~/.config/bloodsekai/key, as 64 letters. `bloodsekai pair` makes it on the Mac; it goes to the PC over ssh, never over this program.
+namespace bloodsekai.pair
 
 @derive(Copy, Show)
 pub enum NoKey {
@@ -9,7 +9,7 @@ pub enum NoKey {
     Open
 }
 
-pub fn folder() -> str needs { std.sys.Env } { "${std.sys.home_dir() ?? "."}/.config/farscreen" }
+pub fn folder() -> str needs { std.sys.Env } { "${std.sys.home_dir() ?? "."}/.config/bloodsekai" }
 
 pub fn load() -> Vec<u8> needs { std.sys.Env, std.sys.Fs } fails { NoKey } {
     let path = "${folder()}/key"
@@ -18,7 +18,7 @@ pub fn load() -> Vec<u8> needs { std.sys.Env, std.sys.Fs } fails { NoKey } {
     if s.mode & 0o077 != 0 && !std.os.windows() { fail .Open }
     let text = std.sys.Fs.read_text(path) catch { _ => { fail .Damaged } }
     let key = std.text.from_hex(text.trim()) catch { _ => { fail .Damaged } }
-    if key.len() != farscreen.link.SECRET { fail .Damaged }
+    if key.len() != bloodsekai.link.SECRET { fail .Damaged }
     key
 }
 
@@ -29,7 +29,7 @@ pub fn make() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Random } fails { 
     if std.sys.Fs.exists(path)? { return false }
     std.sys.Fs.make_dir_all(dir)?
     let b = std.bytes.Bytes.new()
-    for x in std.sys.Random.bytes(farscreen.link.SECRET)? { b.push_hex(x.to_u64(), 2, .Lower) }
+    for x in std.sys.Random.bytes(bloodsekai.link.SECRET)? { b.push_hex(x.to_u64(), 2, .Lower) }
     b.push_byte(10)
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o600)?
     defer std.sys.Fs.close_quiet(move fd)

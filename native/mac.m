@@ -26,8 +26,8 @@
 - (instancetype)initWithDescriptor:(CGVirtualDisplayDescriptor *)d; - (BOOL)applySettings:(CGVirtualDisplaySettings *)s; @property(readonly) unsigned displayID;
 @end
 
-// Started by Farscreen.app: when that is gone, so are we.
-__attribute__((constructor)) static void with_parent(void) { if (!getenv("FARSCREEN_CHILD")) return; static dispatch_source_t s; pid_t p = getppid(); s = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, p, DISPATCH_PROC_EXIT, dispatch_get_global_queue(0, 0)); dispatch_source_set_event_handler(s, ^{ _exit(0); }); dispatch_resume(s); if (getppid() != p) _exit(0); }
+// Started by Bloodsekai.app: when that is gone, so are we.
+__attribute__((constructor)) static void with_parent(void) { if (!getenv("BLOODSEKAI_CHILD")) return; static dispatch_source_t s; pid_t p = getppid(); s = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, p, DISPATCH_PROC_EXIT, dispatch_get_global_queue(0, 0)); dispatch_source_set_event_handler(s, ^{ _exit(0); }); dispatch_resume(s); if (getppid() != p) _exit(0); }
 uint64_t far_now(void) { return (uint64_t)(CACurrentMediaTime() * 1e6); }
 int32_t far_allowed(void) { return (CGPreflightScreenCaptureAccess() ? 1 : 0) | (CGPreflightPostEventAccess() ? 2 : 0); }
 int32_t far_ask(void) { if (!CGPreflightScreenCaptureAccess()) CGRequestScreenCaptureAccess(); if (!CGPreflightPostEventAccess()) CGRequestPostEventAccess(); return far_allowed(); }
@@ -87,7 +87,7 @@ static void squeeze(void) {
     CVPixelBufferRef p = CMSampleBufferGetImageBuffer(b); if (!p || s != stream) return; CVPixelBufferRetain(p); CVPixelBufferRelease(now_); now_ = p; now_at = changed = far_now(); polish = 2; squeeze();
 }
 - (void)stream:(SCStream *)s didStopWithError:(NSError *)e {   // (the screen was pulled out, for example: then the main one goes on)
-    fprintf(stderr, "farscreen: the capture ended: %s\n", e.localizedDescription.UTF8String);
+    fprintf(stderr, "bloodsekai: the capture ended: %s\n", e.localizedDescription.UTF8String);
     dispatch_async(work, ^{ if (s != stream) return; uint32_t was = target; dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ usleep(500000); if (was == CGMainDisplayID() || !far_choose(CGMainDisplayID())) far_stop(); }); });
 }
 @end
@@ -114,7 +114,7 @@ static NSData *screens(void) {
 /// Tells the other side, if something is different from the last time.
 static void tell_screens(int always) { @autoreleasepool { static NSData *was; @synchronized(NSProcessInfo.processInfo) { NSData *d = screens(); if (!always && [d isEqual:was]) return; was = d; uint8_t *q = malloc(d.length + 1); memcpy(q, d.bytes, d.length); put((FarPacket){ .kind = FAR_SCREENS, .size = (uint32_t)d.length }, q); } } }
 
-static SCDisplay *seen(uint32_t id) { __block SCDisplay *d = nil; dispatch_semaphore_t done = dispatch_semaphore_create(0); [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *x, NSError *e) { for (SCDisplay *y in x.displays) if (y.displayID == id) d = y; if (!d) fprintf(stderr, "farscreen: cannot see screen %u: %s\n", id, e.localizedDescription.UTF8String ?: "it is not in macOS's list"); dispatch_semaphore_signal(done); }]; dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)); return d; }
+static SCDisplay *seen(uint32_t id) { __block SCDisplay *d = nil; dispatch_semaphore_t done = dispatch_semaphore_create(0); [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *x, NSError *e) { for (SCDisplay *y in x.displays) if (y.displayID == id) d = y; if (!d) fprintf(stderr, "bloodsekai: cannot see screen %u: %s\n", id, e.localizedDescription.UTF8String ?: "it is not in macOS's list"); dispatch_semaphore_signal(done); }]; dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)); return d; }
 static void no_pictures(void) { if (stream) [stream stopCaptureWithCompletionHandler:nil]; stream = nil; if (chip) { VTCompressionSessionCompleteFrames(chip, kCMTimeInvalid); VTCompressionSessionInvalidate(chip); CFRelease(chip); chip = NULL; } CVPixelBufferRelease(now_); now_ = NULL; }
 /// From now on pictures of this screen. (What is under way of the last one still arrives, before the word that a new one begins.)
 static int aim(uint32_t of) {
@@ -128,7 +128,7 @@ static int aim(uint32_t of) {
     SCStreamConfiguration *c = [SCStreamConfiguration new]; c.width = w; c.height = h; c.minimumFrameInterval = kCMTimeZero; c.queueDepth = 6; c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange; c.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_709_2; c.colorSpaceName = kCGColorSpaceSRGB; c.showsCursor = NO;
     SCStream *s = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c delegate:taker]; [s addStreamOutput:taker type:SCStreamOutputTypeScreen sampleHandlerQueue:work error:nil];
     dispatch_sync(work, ^{ no_pictures(); chip = v; stream = s; target = of; vid_w = w; owed = polish = 0; fresh = 1; put((FarPacket){ .kind = FAR_SCREEN, .seq = of, .key = hz, .width = w, .height = h }, NULL); });
-    __block int ok = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0); [s startCaptureWithCompletionHandler:^(NSError *e) { if (e) fprintf(stderr, "farscreen: capture refused: %s\n", e.localizedDescription.UTF8String); ok = !e; dispatch_semaphore_signal(done); }];
+    __block int ok = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0); [s startCaptureWithCompletionHandler:^(NSError *e) { if (e) fprintf(stderr, "bloodsekai: capture refused: %s\n", e.localizedDescription.UTF8String); ok = !e; dispatch_semaphore_signal(done); }];
     dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)); return ok;
 }
 int32_t far_choose(uint32_t id) { @autoreleasepool { static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); if (!id && !screen) { int small = cap_w == 3200 && cap_h == 1800; /* (smooth: the screen itself stays 4K) */ far_plug(small ? 3840 : cap_w, small ? 2160 : cap_h, 240); } if (!id) id = screen; __block int ok = 0; uint32_t of = id;

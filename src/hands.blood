@@ -1,5 +1,5 @@
 /// The PC's mouse and keyboard as the Mac should feel them: counts clicks, knows what is held, and lets go of all of it when the PC is gone.
-namespace farscreen.hands
+namespace bloodsekai.hands
 
 /// Who does it in the end: macOS, or a list in the tests.
 pub service Fingers {
@@ -14,7 +14,7 @@ const QUICK: u64 = 500000
 const NEAR: f32 = 0.003
 
 pub struct Hands {
-    /// Ctrl of the PC is Command (`farscreen.keys.as_on_a_pc`).
+    /// Ctrl of the PC is Command (`bloodsekai.keys.as_on_a_pc`).
     pub pc: bool = true
     priv x: f32 = 0.5
     priv y: f32 = 0.5
@@ -37,7 +37,7 @@ pub fn Hands.new(pc: bool) -> Hands { Hands { pc } }
 
 pub fn Hands.busy(h: Hands) -> bool { h.held != 0 || h.mods != 0 || h.down.len() > 0 }
 
-priv fn Hands.flags(h: Hands) -> u64 { farscreen.keys.flags(h.mods, h.caps) }
+priv fn Hands.flags(h: Hands) -> u64 { bloodsekai.keys.flags(h.mods, h.caps) }
 
 priv fn Hands.go(mut h: Hands, x: f32, y: f32) needs { Fingers } {
     if x == h.x && y == h.y { return }
@@ -96,20 +96,20 @@ priv fn Hands.wheel(mut h: Hands, dx0: i32, dy0: i32) needs { Fingers } {
 }
 
 priv fn Hands.key(mut h: Hands, scan: u32, down: bool, again: bool) needs { Fingers } {
-    let .Some(raw) = farscreen.keys.mac_code(scan) else { return }
+    let .Some(raw) = bloodsekai.keys.mac_code(scan) else { return }
     if !h.pc { h.press(raw, down, again); return }
-    let code = farscreen.keys.as_on_a_pc(raw)
+    let code = bloodsekai.keys.as_on_a_pc(raw)
     if h.lent != 0 {
         if code == h.lent {
-            h.press(farscreen.keys.COMMAND, down, again)
+            h.press(bloodsekai.keys.COMMAND, down, again)
             if !down { h.lent = 0 }
             return
         }
         // Win+Space is over, the next key with it means Control again. (Alt+Tab stays what it is until Alt is let go: arrows and Q work in it.)
-        if down && code != farscreen.keys.SPACE && farscreen.keys.modifier(code) is .None && !farscreen.keys.option(h.lent) { h.lend(0) }
-    } else if down && !h.down.contains(farscreen.keys.COMMAND) {
+        if down && code != bloodsekai.keys.SPACE && bloodsekai.keys.modifier(code) is .None && !bloodsekai.keys.option(h.lent) { h.lend(0) }
+    } else if down && !h.down.contains(bloodsekai.keys.COMMAND) {
         for c in h.down.clone() {
-            if (code == farscreen.keys.SPACE && farscreen.keys.control(c)) || (code == farscreen.keys.TAB && farscreen.keys.option(c)) { h.lend(c); break }
+            if (code == bloodsekai.keys.SPACE && bloodsekai.keys.control(c)) || (code == bloodsekai.keys.TAB && bloodsekai.keys.option(c)) { h.lend(c); break }
         }
     }
     h.press(code, down, again)
@@ -118,17 +118,17 @@ priv fn Hands.key(mut h: Hands, scan: u32, down: bool, again: bool) needs { Fing
 /// Lets go of a held modifier and holds Command instead; 0 goes back.
 priv fn Hands.lend(mut h: Hands, c: u32) needs { Fingers } {
     if c == 0 {
-        h.press(farscreen.keys.COMMAND, false, false)
+        h.press(bloodsekai.keys.COMMAND, false, false)
         h.press(h.lent, true, false)
     } else {
         h.press(c, false, false)
-        h.press(farscreen.keys.COMMAND, true, false)
+        h.press(bloodsekai.keys.COMMAND, true, false)
     }
     h.lent = c
 }
 
 priv fn Hands.press(mut h: Hands, code: u32, down: bool, again: bool) needs { Fingers } {
-    if code == farscreen.keys.CAPS {
+    if code == bloodsekai.keys.CAPS {
         if down && !again {
             h.caps = !h.caps
             Fingers.press(code, true, false, h.flags())
@@ -137,10 +137,10 @@ priv fn Hands.press(mut h: Hands, code: u32, down: bool, again: bool) needs { Fi
     }
     let known = h.down.contains(code)
     if !down && !known { return }
-    if farscreen.keys.modifier(code) is .Some(bit) { h.mods = if down { h.mods | (1u32 << bit) } else { h.mods & ~(1u32 << bit) } }
+    if bloodsekai.keys.modifier(code) is .Some(bit) { h.mods = if down { h.mods | (1u32 << bit) } else { h.mods & ~(1u32 << bit) } }
     if down && !known { h.down.push(code) }
     if !down { h.down.retain { c => c != code } }
-    Fingers.press(code, down, again && down, h.flags() | farscreen.keys.marks(code))
+    Fingers.press(code, down, again && down, h.flags() | bloodsekai.keys.marks(code))
 }
 
 /// Nothing may stay pressed on the Mac when nobody is there to let go of it.
@@ -157,7 +157,7 @@ pub fn Hands.release(mut h: Hands) needs { Fingers } {
 }
 
 /// `now` in microseconds. What has nothing to do with hands is given back.
-pub fn Hands.take(mut h: Hands, a: farscreen.wire.Ask, now: u64) -> bool needs { Fingers } {
+pub fn Hands.take(mut h: Hands, a: bloodsekai.wire.Ask, now: u64) -> bool needs { Fingers } {
     match a {
         .Move { x, y } => { h.go(x, y); true }
         .Button { n, down, x, y } => { h.go(x, y); h.button(n, down, now); true }

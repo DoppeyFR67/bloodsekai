@@ -1,5 +1,7 @@
 <div align="center">
 
+<h1><img src="art/name.png" alt="Bloodsekai" width="82%"></h1>
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="art/banner.png">
   <img src="art/banner.webp" alt="Reincarnated in the Blood programming language as a Windows to Mac remote control app. Light novel cover: a small living monitor with a red screen and a crimson cape raises a giant mouse cursor as a sword." width="100%">
@@ -17,7 +19,7 @@
 
 **[⚔️ Begin the quest](#️-the-summoning-ritual)** &nbsp;·&nbsp; **[✨ Skills](#-unique-skills)** &nbsp;·&nbsp; **[⌨️ Spellbook](#️-the-spellbook)** &nbsp;·&nbsp; **[🧪 Forbidden knowledge](#-forbidden-knowledge-the-technical-part)**
 
-<a href="https://github.com/DoppeyFR67/Reincarnated-in-the-Blood-programming-language-as-a-windows-to-mac-remote-control-app"><img src="https://img.shields.io/badge/⭐_Star_this_repo-grant_it_EXP-FFC83D?style=for-the-badge&labelColor=0F1014" alt="Star this repo, grant it EXP"></a>
+<a href="https://github.com/DoppeyFR67/bloodsekai"><img src="https://img.shields.io/badge/⭐_Star_this_repo-grant_it_EXP-FFC83D?style=for-the-badge&labelColor=0F1014" alt="Star this repo, grant it EXP"></a>
 
 </div>
 
@@ -35,13 +37,13 @@ When I opened my eyes I was in another world, one where everything is written in
 
 > *"You may show any Mac on any Windows PC. In 4K. At 198 frames per second. Now please leave, there is a queue."*
 
-So now I live in a title bar. My name is **Farscreen**. I put your Mac's screens on your PC, and your PC's mouse and keyboard on your Mac, so fast you forget there are two computers.
+So now I live in a title bar. My name is **Bloodsekai**. I put your Mac's screens on your PC, and your PC's mouse and keyboard on your Mac, so fast you forget there are two computers.
 
 **This is my story.**
 
 <br clear="right">
 
-<img src="art/status.svg" alt="Status window. Name: Farscreen. Class: Screen Summoner. 198 fps in 4K over Wi-Fi, 230 fps in 1440p, up to 240 Hz, AES-256-GCM, 11 of 11 tests passed. Curse: no sound yet." width="100%">
+<img src="art/status.svg" alt="Status window. Name: Bloodsekai. Class: Screen Summoner. 198 fps in 4K over Wi-Fi, 230 fps in 1440p, up to 240 Hz, AES-256-GCM, 11 of 11 tests passed. Curse: no sound yet." width="100%">
 
 ## ✨ Unique skills
 
@@ -63,11 +65,9 @@ So now I live in a title bar. My name is **Farscreen**. I put your Mac's screens
 **Your party:** a Mac with Apple Silicon (macOS 15 or newer), a PC with Windows 10 or 11, and one network for both.
 There are no ready-made downloads yet, so you forge it yourself.
 
-> [!TIP]
-> The name of this repo is longer than some apps. Save your `PATH` and clone it as `farscreen`:
-> ```sh
-> git clone https://github.com/DoppeyFR67/Reincarnated-in-the-Blood-programming-language-as-a-windows-to-mac-remote-control-app.git farscreen
-> ```
+```sh
+git clone https://github.com/DoppeyFR67/bloodsekai.git
+```
 
 ### Chapter 1: Awaken the Mac 🍎
 
@@ -76,35 +76,35 @@ There are no ready-made downloads yet, so you forge it yourself.
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.23
 export PATH="$HOME/.blood/bin:$PATH"
 
-cd farscreen
+cd bloodsekai
 mkdir -p build
-app/build.sh                 # forges Farscreen.app into ~/Applications
-build/farscreen pair         # makes the secret key, once
-open ~/Applications/Farscreen.app
+app/build.sh                 # forges Bloodsekai.app into ~/Applications
+build/bloodsekai pair         # makes the secret key, once
+open ~/Applications/Bloodsekai.app
 ```
 
-Say yes to **Screen Recording** and **Accessibility**. Farscreen now lives in your menu bar and starts with your Mac.
+Say yes to **Screen Recording** and **Accessibility**. Bloodsekai now lives in your menu bar and starts with your Mac.
 
 ### Chapter 2: Forge the blade on Windows 🪟
 
 You need [Blood 0.0.23 for Windows](https://github.com/anomalyco/blood/releases/tag/v0.0.23), Clang 16 or newer and the Visual Studio 2019 Build Tools. Another edition? Change the one path in `env.cmd`.
 
 ```bat
-cd farscreen
+cd bloodsekai
 .\build.cmd
 ```
 
-Out comes `farscreen.exe`, icon and all. If it says it cannot decode the picture, get the *HEVC Video Extensions* from the Microsoft Store.
+Out comes `bloodsekai.exe`, icon and all. If it says it cannot decode the picture, get the *HEVC Video Extensions* from the Microsoft Store.
 
 ### Chapter 3: The blood pact 🩸
 
-Carry the key from the Mac to the PC, over ssh and nothing else, and tell Farscreen which Mac is yours:
+Carry the key from the Mac to the PC, over ssh and nothing else, and tell Bloodsekai which Mac is yours:
 
 ```powershell
-mkdir $HOME\.config\farscreen -Force
-scp you@your-mac.local:.config/farscreen/key $HOME\.config\farscreen\key
-"your-mac.local" | Set-Content $HOME\.config\farscreen\mac
-.\farscreen.exe
+mkdir $HOME\.config\bloodsekai -Force
+scp you@your-mac.local:.config/bloodsekai/key $HOME\.config\bloodsekai\key
+"your-mac.local" | Set-Content $HOME\.config\bloodsekai\mac
+.\bloodsekai.exe
 ```
 
 **The gate opens.** Pick a screen and go. 🎉
@@ -132,7 +132,7 @@ Every hero has some. Better you hear them from me:
 - **Solo player.** One PC at a time.
 - **Invisible hand.** If someone moves the Mac's *own* mouse, you don't see that pointer on the PC.
 - **Untested spells.** The keyboard tricks pass their automated tests, but AltGr characters, dragging and a few others still need a proper beating by hand.
-- **Young magic.** Blood itself is early pre-alpha, and its authors say so loudly. Keep Farscreen in your home network, not on the open internet.
+- **Young magic.** Blood itself is early pre-alpha, and its authors say so loudly. Keep Bloodsekai in your home network, not on the open internet.
 
 <img src="art/drip.svg" alt="" width="100%">
 
@@ -222,7 +222,7 @@ What we tried that was no faster: splitting the picture into halves or strips, H
 | [`src/serve.blood`](src/serve.blood), [`mac.blood`](src/mac.blood), [`native/mac.m`](native/mac.m) | The Mac side: screens, capture, HEVC, input |
 | [`src/look.blood`](src/look.blood), [`win.blood`](src/win.blood), [`native/win.c`](native/win.c) | The PC side: window, decoder, input |
 | [`native/ui.cpp`](native/ui.cpp) | Title bar and overview, drawn with Direct2D |
-| [`app/`](app) | Farscreen.app for the Mac's menu bar |
+| [`app/`](app) | Bloodsekai.app for the Mac's menu bar |
 | [`tools/`](tools), [`src/probe.blood`](src/probe.blood) | Rehearsals, measuring, icons |
 
 </details>
@@ -239,7 +239,7 @@ blood check && blood test    # 11 tests, no second computer needed
 The Mac's server can also be started by hand, with words for what you want:
 
 ```sh
-build/farscreen serve 4k hz=240 mbit=150 port=47910
+build/bloodsekai serve 4k hz=240 mbit=150 port=47910
 #   4k | 1440p | 1080p    largest picture, and the size of the extra screen
 #   smooth                3200x1800 pictures, more of them
 #   own                   begin with an extra screen
@@ -254,11 +254,11 @@ Everything else, including what was learned the hard way, is in the [developer n
 
 ## ❓ Questions from the guild
 
-**Why is the name like that?**
-All the short ones were taken. This one was not.
+**Why "Bloodsekai"?**
+Blood, the language, plus isekai, the genre where a truck sends you to another world.
 
-**What do I call it in conversation?**
-Farscreen. Or the full title, in one breath, if you respect it.
+**And the long title?**
+That is the full light novel title. Say it in one breath and you gain a level.
 
 **Does it work from Mac to Windows too?**
 Not in this volume.

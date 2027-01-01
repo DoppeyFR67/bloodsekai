@@ -6,7 +6,8 @@
 ///
 /// A proof is an HMAC with the shared key over a word and everything said so far. After that both have the same two keys (one for each direction), made from the shared key AND from the two
 /// new ones: so a key file that is stolen later does not open what was recorded earlier. Records: length, then AES-256-GCM; the number of the record is the nonce.
-namespace farscreen.link
+/// (The words "farscreen ..." in the proofs and keys are the program's first name. They stay, so that older builds and newer ones still understand each other.)
+namespace bloodsekai.link
 
 pub const SECRET: u64 = 32
 const HI: u64 = 84
@@ -148,8 +149,8 @@ pub fn Out.send(mut o: Out, fd: std.os.Fd, plain: [u8]) needs { std.sys.Net } fa
 priv fn record(fd: std.os.Fd, mut raw: std.bytes.Bytes) needs { std.sys.Net } fails { std.sys.IoError, Broken } {
     raw.clear()
     exactly(fd, mut raw, 4)?
-    let n = farscreen.wire.u32_at(raw.view_of(), 0).to_u64()
-    if n < 17 || n > farscreen.wire.LONGEST { fail .Nonsense }
+    let n = bloodsekai.wire.u32_at(raw.view_of(), 0).to_u64()
+    if n < 17 || n > bloodsekai.wire.LONGEST { fail .Nonsense }
     exactly(fd, mut raw, n)?
 }
 

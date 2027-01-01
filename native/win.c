@@ -47,20 +47,20 @@ static CRITICAL_SECTION uil; static UiState ui = { .text = L"Looking for the Mac
 static UiState look(void) { EnterCriticalSection(&uil); UiState s = ui; LeaveCriticalSection(&uil); return s; }
 static int under(int x, int y) { UiState s = look(); return ui_at(&s, width, height, x, y); }
 static int page(void) { UiState s = look(); return ui_page(&s); }
-static void log_line(const char *f, ...) { if (!getenv("FARSCREEN_LOG")) return; va_list a; va_start(a, f); vfprintf(stderr, f, a); va_end(a); fputc('\n', stderr); fflush(stderr); }
+static void log_line(const char *f, ...) { if (!getenv("BLOODSEKAI_LOG")) return; va_list a; va_start(a, f); vfprintf(stderr, f, a); va_end(a); fputc('\n', stderr); fflush(stderr); }
 static void let_go(void) { memset(down, 0, sizeof down); put((WinEvent){ .kind = WIN_RELEASE }); }
 
-// What is remembered from one time to the next: %USERPROFILE%\.config\farscreen\settings.ini
-static const WCHAR *ini(void) { static WCHAR p[MAX_PATH]; if (!p[0]) { DWORD n = GetEnvironmentVariableW(L"USERPROFILE", p, MAX_PATH - 60); if (n >= MAX_PATH - 60) n = 0; wcscpy(p + n, L"\\.config\\farscreen\\settings.ini"); } return p; }
-static int recall(const WCHAR *k, int other) { return (int)GetPrivateProfileIntW(L"farscreen", k, other, ini()); }
-static void keep_in_mind(const WCHAR *k, const WCHAR *v) { WritePrivateProfileStringW(L"farscreen", k, v, ini()); }
+// What is remembered from one time to the next: %USERPROFILE%\.config\bloodsekai\settings.ini
+static const WCHAR *ini(void) { static WCHAR p[MAX_PATH]; if (!p[0]) { DWORD n = GetEnvironmentVariableW(L"USERPROFILE", p, MAX_PATH - 60); if (n >= MAX_PATH - 60) n = 0; wcscpy(p + n, L"\\.config\\bloodsekai\\settings.ini"); } return p; }
+static int recall(const WCHAR *k, int other) { return (int)GetPrivateProfileIntW(L"bloodsekai", k, other, ini()); }
+static void keep_in_mind(const WCHAR *k, const WCHAR *v) { WritePrivateProfileStringW(L"bloodsekai", k, v, ini()); }
 
 /// Where in the window the picture is: as large as fits below the bar, black around it.
 static RECT place(void) { UiState s = { .full = full, .scale = ui.scale }; int top = ui_top(&s), w = width, h = max(1, height - top); if (w * (long long)vh > (long long)h * vw) w = (int)((long long)h * vw / vh); else h = (int)((long long)w * vh / vw); RECT r = { (width - w) / 2, top + (height - top - h) / 2, 0, 0 }; r.right = r.left + w; r.bottom = r.top + h; return r; }
 static WinEvent at(uint32_t kind, int x, int y) { RECT r = place(); float fx = (x - r.left + .5f) / max(1, r.right - r.left), fy = (y - r.top + .5f) / max(1, r.bottom - r.top); return (WinEvent){ .kind = kind, .x = min(1, max(0, fx)), .y = min(1, max(0, fy)) }; }
 static void fill(int on) {
     if (on == full) return; if (on) GetWindowPlacement(win, &before); full = on; EDIT(ui.full = on; ui.bar = on; ui.near_top = 0); keep_in_mind(L"full", on ? L"1" : L"0");
-    if (on) { MONITORINFO m = { sizeof m }; GetMonitorInfoW(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST), &m); SetWindowLongPtrW(win, GWL_STYLE, WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | (GetWindowLongPtrW(win, GWL_STYLE) & WS_VISIBLE)); SetWindowPos(win, getenv("FARSCREEN_LOG") ? HWND_BOTTOM : HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOACTIVATE); SetTimer(win, 4, 2500, NULL); }
+    if (on) { MONITORINFO m = { sizeof m }; GetMonitorInfoW(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST), &m); SetWindowLongPtrW(win, GWL_STYLE, WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | (GetWindowLongPtrW(win, GWL_STYLE) & WS_VISIBLE)); SetWindowPos(win, getenv("BLOODSEKAI_LOG") ? HWND_BOTTOM : HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOACTIVATE); SetTimer(win, 4, 2500, NULL); }
     else { SetWindowLongPtrW(win, GWL_STYLE, WS_OVERLAPPEDWINDOW | (GetWindowLongPtrW(win, GWL_STYLE) & WS_VISIBLE)); SetWindowPlacement(win, &before); SetWindowPos(win, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); }
 }
 /// The overview, with small pictures that are made anew all the time while it is open.
@@ -143,22 +143,22 @@ static LRESULT CALLBACK message(HWND h, UINT m, WPARAM w, LPARAM l) {
 static WCHAR first_title[200]; static int start_full, opened;
 static int device(void);
 static DWORD WINAPI ui_thread(void *x) {
-    (void)x; SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); HINSTANCE me = GetModuleHandleW(NULL); HICON big = LoadIconW(me, MAKEINTRESOURCEW(1)); WNDCLASSW c = { .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = message, .hInstance = me, .hIcon = big, .lpszClassName = L"farscreen", .hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH) }; RegisterClassW(&c);
+    (void)x; SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); HINSTANCE me = GetModuleHandleW(NULL); HICON big = LoadIconW(me, MAKEINTRESOURCEW(1)); WNDCLASSW c = { .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = message, .hInstance = me, .hIcon = big, .lpszClassName = L"bloodsekai", .hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH) }; RegisterClassW(&c);
     // As large as three quarters of the screen the pointer is on, or where it was the last time (if that place still exists).
     POINT p; GetCursorPos(&p); MONITORINFO m = { sizeof m }; GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY), &m); int mw = m.rcWork.right - m.rcWork.left, mh = m.rcWork.bottom - m.rcWork.top, w = mw * 3 / 4, h = min(mh * 9 / 10, w * 9 / 16 + 44), zoom = 0; RECT r = { m.rcWork.left + (mw - w) / 2, m.rcWork.top + (mh - h) / 2, 0, 0 }; r.right = r.left + w; r.bottom = r.top + h;
-    WCHAR t[80]; RECT q; GetPrivateProfileStringW(L"farscreen", L"place", L"", t, 80, ini()); int z = 0; if (swscanf(t, L"%d,%d,%d,%d,%d", &q.left, &q.top, &q.right, &q.bottom, &z) == 5 && q.right - q.left > 300 && q.bottom - q.top > 200 && MonitorFromRect(&q, MONITOR_DEFAULTTONULL)) { r = q; zoom = z; }
-    win = CreateWindowExW(0, L"farscreen", first_title, WS_OVERLAPPEDWINDOW, r.left, r.top, r.right - r.left, r.bottom - r.top, NULL, NULL, me, NULL);
+    WCHAR t[80]; RECT q; GetPrivateProfileStringW(L"bloodsekai", L"place", L"", t, 80, ini()); int z = 0; if (swscanf(t, L"%d,%d,%d,%d,%d", &q.left, &q.top, &q.right, &q.bottom, &z) == 5 && q.right - q.left > 300 && q.bottom - q.top > 200 && MonitorFromRect(&q, MONITOR_DEFAULTTONULL)) { r = q; zoom = z; }
+    win = CreateWindowExW(0, L"bloodsekai", first_title, WS_OVERLAPPEDWINDOW, r.left, r.top, r.right - r.left, r.bottom - r.top, NULL, NULL, me, NULL);
     if (win) { BOOL yes = TRUE; COLORREF line = RGB(0x33, 0x36, 0x40); DwmSetWindowAttribute(win, 20, &yes, sizeof yes); DwmSetWindowAttribute(win, 34, &line, sizeof line); /* dark, and a quiet edge */ ui.scale = GetDpiForWindow(win) / 96.f; SetWindowPos(win, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); RECT v; GetClientRect(win, &v); width = max(1, v.right); height = max(1, v.bottom); opened = device(); }
-    if (opened) { if (getenv("FARSCREEN_LOG")) SetWindowPos(win, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); else { ShowWindow(win, zoom ? SW_SHOWMAXIMIZED : SW_SHOW); SetForegroundWindow(win); } if (start_full) fill(1); hook = SetWindowsHookExW(WH_KEYBOARD_LL, keys, me, 0); EDIT((void)0); } SetEvent(ready); if (!opened) return 0;
+    if (opened) { if (getenv("BLOODSEKAI_LOG")) SetWindowPos(win, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); else { ShowWindow(win, zoom ? SW_SHOWMAXIMIZED : SW_SHOW); SetForegroundWindow(win); } if (start_full) fill(1); hook = SetWindowsHookExW(WH_KEYBOARD_LL, keys, me, 0); EDIT((void)0); } SetEvent(ready); if (!opened) return 0;
     for (MSG g; GetMessageW(&g, NULL, 0, 0) > 0;) { TranslateMessage(&g); DispatchMessageW(&g); } return 0;
 }
 static void wide_of(const uint8_t *t, size_t n, WCHAR *to, int room) { int k = MultiByteToWideChar(CP_UTF8, 0, (const char *)t, (int)min(n, (size_t)room - 1), to, room - 1); to[k] = 0; }
 int32_t win_open(const uint8_t *title, size_t n, uint32_t fullscreen) {
     InitializeCriticalSection(&uil); InitializeCriticalSection(&lock); InitializeCriticalSection(&gfx); InitializeConditionVariable(&some);
     // Started a second time: the window that is there comes to the front.
-    CreateMutexW(NULL, FALSE, L"farscreen-is-running"); if (GetLastError() == ERROR_ALREADY_EXISTS) { HWND old = FindWindowW(L"farscreen", NULL); if (old) { if (IsIconic(old)) ShowWindow(old, SW_RESTORE); SetForegroundWindow(old); } return -1; }
+    CreateMutexW(NULL, FALSE, L"bloodsekai-is-running"); if (GetLastError() == ERROR_ALREADY_EXISTS) { HWND old = FindWindowW(L"bloodsekai", NULL); if (old) { if (IsIconic(old)) ShowWindow(old, SW_RESTORE); SetForegroundWindow(old); } return -1; }
     ready = CreateEventW(NULL, TRUE, FALSE, NULL); wide_of(title, n, first_title, 200); start_full = fullscreen == 2 ? recall(L"full", 0) : (int)fullscreen; ui.mac_keys = recall(L"mac_keys", 0); ui.stats = recall(L"stats", 1); timeBeginPeriod(1);
-    SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS); CreateThread(NULL, 0, ui_thread, NULL, 0, NULL); WaitForSingleObject(ready, INFINITE); if (!opened) MessageBoxW(NULL, L"Farscreen could not open its window on this graphics card.", L"Farscreen", MB_ICONERROR); return opened;
+    SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS); CreateThread(NULL, 0, ui_thread, NULL, 0, NULL); WaitForSingleObject(ready, INFINITE); if (!opened) MessageBoxW(NULL, L"Bloodsekai could not open its window on this graphics card.", L"Bloodsekai", MB_ICONERROR); return opened;
 }
 /// 0 looking for the Mac, 1 it is there, 2 something has to be done first.
 void win_state(uint32_t link, const uint8_t *t, size_t n, const uint8_t *hint, size_t hn, const uint8_t *mac, size_t mn) {
@@ -170,7 +170,7 @@ static UiScreen coming[UI_SCREENS];
 void win_screen(uint32_t i, uint32_t id, uint32_t w, uint32_t h, uint32_t hz, uint32_t marks, const uint8_t *name, size_t n) { if (i >= UI_SCREENS) return; coming[i] = (UiScreen){ id, w, h, hz, marks }; wide_of(name, n, coming[i].name, 64); log_line("screen %u: %.*s %ux%u %u Hz, marks %u", id, (int)n, (const char *)name, w, h, hz, marks); }
 /// The list is complete. The first one of a visit decides where one begins: the screen of the last time, or the overview if there was none.
 void win_screens(uint32_t n) {
-    n = min(n, UI_SCREENS); EDIT(memcpy(ui.list, coming, sizeof coming); ui.n = (int)n); if (greeted) return; greeted = 1; UiState s = look(); put((WinEvent){ .kind = WIN_KEYS, .a = !s.mac_keys }); WCHAR was[64]; GetPrivateProfileStringW(L"farscreen", L"screen", L"", was, 64, ini());
+    n = min(n, UI_SCREENS); EDIT(memcpy(ui.list, coming, sizeof coming); ui.n = (int)n); if (greeted) return; greeted = 1; UiState s = look(); put((WinEvent){ .kind = WIN_KEYS, .a = !s.mac_keys }); WCHAR was[64]; GetPrivateProfileStringW(L"bloodsekai", L"screen", L"", was, 64, ini());
     for (uint32_t i = 0; i < n; i++) if (was[0] && !wcscmp(was, s.list[i].name)) { if (s.current ? s.list[i].id != s.current : !(s.list[i].marks & 1)) put((WinEvent){ .kind = WIN_CHOOSE, .a = s.list[i].id }); return; }
     if (n > 1) PostMessageW(win, WM_APP + 3, 'S', 0);
 }

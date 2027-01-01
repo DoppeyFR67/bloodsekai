@@ -1,4 +1,4 @@
-# Puts art\farscreen.ico into farscreen.exe (number 1, the one Windows shows).   powershell -File tools\icon.ps1 farscreen.exe art\farscreen.ico
+# Puts art\bloodsekai.ico into bloodsekai.exe (number 1, the one Windows shows).   powershell -File tools\icon.ps1 bloodsekai.exe art\bloodsekai.ico
 param([string]$exe, [string]$ico)
 Add-Type @'
 using System; using System.IO; using System.Runtime.InteropServices;

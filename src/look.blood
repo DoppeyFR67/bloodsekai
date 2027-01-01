@@ -1,12 +1,12 @@
-/// farscreen on the PC:  farscreen [the Mac's name or address] [window | full] [port=47910]
-/// Without a name: the one in ~/.config/farscreen/mac. Without window or full: as the last time.
-namespace farscreen.look
+/// bloodsekai on the PC:  bloodsekai [the Mac's name or address] [window | full] [port=47910]
+/// Without a name: the one in ~/.config/bloodsekai/mac. Without window or full: as the last time.
+namespace bloodsekai.look
 
 /// The words in the window. 0 looking for the Mac, 1 it is there, 2 something has to be done first.
-priv fn say(link: u32, text: str, hint: str, mac: str) needs { farscreen.win.Win } { farscreen.win.Win.state(link, std.bytes.of_str(text).view_of(), std.bytes.of_str(hint).view_of(), std.bytes.of_str(mac).view_of()) }
+priv fn say(link: u32, text: str, hint: str, mac: str) needs { bloodsekai.win.Win } { bloodsekai.win.Win.state(link, std.bytes.of_str(text).view_of(), std.bytes.of_str(hint).view_of(), std.bytes.of_str(mac).view_of()) }
 
 /// Pictures, until the Mac is gone.
-priv fn hear(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>, name: str) needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks, farscreen.win.Win } {
+priv fn hear(fd: std.os.Fd, ends: bloodsekai.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>, name: str) needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks, bloodsekai.win.Win } {
     defer gone.store(true, .Release)
     let from_ = ends.back() catch { _ => { return } }
     let shown: u64 = 0
@@ -18,32 +18,32 @@ priv fn hear(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<boo
         from_.next_within(fd, std.time.seconds(5)) catch { _ => { return } }
         let p = from_.plain.view_of()
         if p.len == 0 { return }
-        if p[0] == farscreen.wire.HELLO && p.len == 17 {
+        if p[0] == bloodsekai.wire.HELLO && p.len == 17 {
             waits = true
-            if farscreen.win.Win.video(farscreen.wire.u32_at(p, 1), farscreen.wire.u32_at(p, 5), farscreen.wire.u32_at(p, 9), farscreen.wire.u32_at(p, 13)) != 1 {
+            if bloodsekai.win.Win.video(bloodsekai.wire.u32_at(p, 1), bloodsekai.wire.u32_at(p, 5), bloodsekai.wire.u32_at(p, 9), bloodsekai.wire.u32_at(p, 13)) != 1 {
                 say(2, "This PC cannot decode the picture", "Install the HEVC Video Extensions from the Microsoft Store", name)
                 std.sys.Clock.sleep(std.time.seconds(3))
                 return
             }
-        } else if p[0] == farscreen.wire.FRAME && p.len > 14 {
-            let seq = farscreen.wire.u32_at(p, 2)
+        } else if p[0] == bloodsekai.wire.FRAME && p.len > 14 {
+            let seq = bloodsekai.wire.u32_at(p, 2)
             // (Shown or not, the Mac hears that we are done with it, or it would wait.)
             if p[1] != 0 { waits = false }
-            let r = if waits { farscreen.win.Win.skip(seq); 0 } else { farscreen.win.Win.show(p[14..p.len], p[1].to_u32(), seq) }
+            let r = if waits { bloodsekai.win.Win.skip(seq); 0 } else { bloodsekai.win.Win.show(p[14..p.len], p[1].to_u32(), seq) }
             if r < 0 { waits = true; sick.store(true, .Release) }
             if r > 0 { shown += 1 }
             bytes += p.len
-        } else if p[0] == farscreen.wire.CURSOR && p.len > 17 {
-            let _ = farscreen.win.Win.cursor(p[17..p.len], farscreen.wire.u32_at(p, 1), farscreen.wire.u32_at(p, 5), farscreen.wire.u32_at(p, 9).to_i32(), farscreen.wire.u32_at(p, 13).to_i32())
-        } else if p[0] == farscreen.wire.SCREENS {
-            let all = farscreen.wire.read_screens(p[1..p.len])
-            for i in 0..all.len() { farscreen.win.Win.screen(i.to_u32(), all[i].id, all[i].wide, all[i].high, all[i].hz, all[i].marks, std.bytes.of_str(all[i].name).view_of()) }
-            farscreen.win.Win.screens(all.len().to_u32())
-        } else if p[0] == farscreen.wire.SHOT && p.len > 13 { farscreen.win.Win.shot(farscreen.wire.u32_at(p, 1), farscreen.wire.u32_at(p, 5), farscreen.wire.u32_at(p, 9), p[13..p.len]) }
+        } else if p[0] == bloodsekai.wire.CURSOR && p.len > 17 {
+            let _ = bloodsekai.win.Win.cursor(p[17..p.len], bloodsekai.wire.u32_at(p, 1), bloodsekai.wire.u32_at(p, 5), bloodsekai.wire.u32_at(p, 9).to_i32(), bloodsekai.wire.u32_at(p, 13).to_i32())
+        } else if p[0] == bloodsekai.wire.SCREENS {
+            let all = bloodsekai.wire.read_screens(p[1..p.len])
+            for i in 0..all.len() { bloodsekai.win.Win.screen(i.to_u32(), all[i].id, all[i].wide, all[i].high, all[i].hz, all[i].marks, std.bytes.of_str(all[i].name).view_of()) }
+            bloodsekai.win.Win.screens(all.len().to_u32())
+        } else if p[0] == bloodsekai.wire.SHOT && p.len > 13 { bloodsekai.win.Win.shot(bloodsekai.wire.u32_at(p, 1), bloodsekai.wire.u32_at(p, 5), bloodsekai.wire.u32_at(p, 9), p[13..p.len]) }
         let now = std.perf.now_ns()
         if now - since > 1000000000 {
             let fps = (shown * 1000000000 + (now - since) / 2) / (now - since)
-            farscreen.win.Win.stats(fps.to_u32(), (bytes * 8000 / (now - since)).to_u32())
+            bloodsekai.win.Win.stats(fps.to_u32(), (bytes * 8000 / (now - since)).to_u32())
             shown = 0
             bytes = 0
             since = now
@@ -52,20 +52,20 @@ priv fn hear(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<boo
 }
 
 /// Mouse, keys and what was shown. True when the window was closed.
-priv fn speak(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>) -> bool needs { std.sys.Net, farscreen.win.Win } {
+priv fn speak(fd: std.os.Fd, ends: bloodsekai.link.Ends, gone: std.sync.Atomic<bool>, sick: std.sync.Atomic<bool>) -> bool needs { std.sys.Net, bloodsekai.win.Win } {
     let out = ends.out() catch { _ => { return false } }
     let m = std.bytes.Bytes.new()
-    let e = farscreen.win.Event {}
+    let e = bloodsekai.win.Event {}
     let pinged: u64 = 0
     while !gone.load(.Acquire) {
-        let r = farscreen.win.Win.event(mut e, 100)
+        let r = bloodsekai.win.Win.event(mut e, 100)
         if r < 0 { return true }
         m.clear()
-        if r > 0 { if farscreen.win.ask(e) is .Some(a) { farscreen.wire.put_ask(mut m, a) } }
+        if r > 0 { if bloodsekai.win.ask(e) is .Some(a) { bloodsekai.wire.put_ask(mut m, a) } }
         if m.len() > 0 { out.send(fd, m.view_of()) catch { _ => { return false } } }
         if sick.compare_exchange(true, false, .AcqRel, .Acquire).1 {
             m.clear()
-            farscreen.wire.put_ask(mut m, .WantKey)
+            bloodsekai.wire.put_ask(mut m, .WantKey)
             out.send(fd, m.view_of()) catch { _ => { return false } }
         }
         // (Once a second, so that the Mac knows we are here, and its answer tells us the same.)
@@ -73,7 +73,7 @@ priv fn speak(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bo
         if now - pinged > 1000000000 {
             pinged = now
             m.clear()
-            farscreen.wire.put_ask(mut m, .Ping { at: now / 1000 })
+            bloodsekai.wire.put_ask(mut m, .Ping { at: now / 1000 })
             out.send(fd, m.view_of()) catch { _ => { return false } }
         }
     }
@@ -81,11 +81,11 @@ priv fn speak(fd: std.os.Fd, ends: farscreen.link.Ends, gone: std.sync.Atomic<bo
 }
 
 /// One visit. True when the window was closed.
-pub fn visit(to: std.sys.SocketAddr, secret: [u8], name: str) -> bool needs { std.sys.Net, std.sys.Clock, std.sys.Random, std.tasks.Tasks, farscreen.win.Win } fails { std.sys.IoError, std.os.Errno, farscreen.link.Broken, std.tasks.Timeout } {
+pub fn visit(to: std.sys.SocketAddr, secret: [u8], name: str) -> bool needs { std.sys.Net, std.sys.Clock, std.sys.Random, std.tasks.Tasks, bloodsekai.win.Win } fails { std.sys.IoError, std.os.Errno, bloodsekai.link.Broken, std.tasks.Timeout } {
     let fd = std.sys.Net.connect(to, .Some(std.os.Timespec { sec: 3, nsec: 0 }))?
     defer std.sys.Net.close_quiet(move fd)
-    let ends = with_timeout(std.time.seconds(5)) { farscreen.link.call(fd, secret)? }
-    farscreen.win.Win.drop()
+    let ends = with_timeout(std.time.seconds(5)) { bloodsekai.link.call(fd, secret)? }
+    bloodsekai.win.Win.drop()
     say(1, "", "", name)
     let gone: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
     let sick: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
@@ -107,10 +107,10 @@ priv fn find(name: str, port: u16) -> Option<std.sys.SocketAddr> needs { std.sys
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, farscreen.win.Win, std.tasks.PoolTasks } {
+    provide { std.sys.Host, bloodsekai.win.Win, std.tasks.PoolTasks } {
         let args = std.os.args()
         let given = ""
-        let port = farscreen.wire.PORT
+        let port = bloodsekai.wire.PORT
         let whole: u32 = 2
         for a in args {
             if a == "window" { whole = 0 }
@@ -118,24 +118,24 @@ pub fn main() -> u8 {
             else if a.starts_with("port=") { port = std.num.clamp(std.text.parse_u64(a[5..a.len()]) ?? 47910, 1024, 65535).to_u16() }
             else { given = a.clone() }
         }
-        let opened = farscreen.win.Win.open(std.bytes.of_str("Farscreen").view_of(), whole)
+        let opened = bloodsekai.win.Win.open(std.bytes.of_str("Bloodsekai").view_of(), whole)
         if opened != 1 { return if opened < 0 { 0 } else { 1 } }
-        let e = farscreen.win.Event {}
+        let e = bloodsekai.win.Event {}
         // Looks again and again, so whatever is missing can be put right while the window is open.
         while true {
-            let name = if given.len() > 0 { given.clone() } else { (std.sys.Fs.read_text("${farscreen.pair.folder()}/mac") catch { _ => "" }).trim().clone() }
+            let name = if given.len() > 0 { given.clone() } else { (std.sys.Fs.read_text("${bloodsekai.pair.folder()}/mac") catch { _ => "" }).trim().clone() }
             let short = if name.ends_with(".local") { name[0..name.len() - 6].clone() } else { name.clone() }
-            let (link, text, hint) = (0u32, "Looking for $short", "Farscreen has to be running on the Mac, in the same network")
-            if name.len() == 0 { link = 2; text = "Which Mac?"; hint = "Write its name into ${farscreen.pair.folder()}/mac" }
-            else if (try farscreen.pair.load()) is .Ok(secret) {
+            let (link, text, hint) = (0u32, "Looking for $short", "Bloodsekai has to be running on the Mac, in the same network")
+            if name.len() == 0 { link = 2; text = "Which Mac?"; hint = "Write its name into ${bloodsekai.pair.folder()}/mac" }
+            else if (try bloodsekai.pair.load()) is .Ok(secret) {
                 if find(name, port) is .Some(to) {
-                    let closed = visit(to, secret.view_of(), short) catch { farscreen.link.Broken.Stranger => { link = 2; text = "$short has another key"; hint = "Bring the file ${farscreen.pair.folder()}/key over from the Mac again"; false }, _ => false }
+                    let closed = visit(to, secret.view_of(), short) catch { bloodsekai.link.Broken.Stranger => { link = 2; text = "$short has another key"; hint = "Bring the file ${bloodsekai.pair.folder()}/key over from the Mac again"; false }, _ => false }
                     if closed { return 0 }
                 }
-            } else { link = 2; text = "The key is missing"; hint = "Bring ~/.config/farscreen/key over from the Mac into ${farscreen.pair.folder()}" }
+            } else { link = 2; text = "The key is missing"; hint = "Bring ~/.config/bloodsekai/key over from the Mac into ${bloodsekai.pair.folder()}" }
             say(link, text, hint, short)
             // A second between two tries, but closing the window works at once.
-            for _ in 0..10u64 { if farscreen.win.Win.event(mut e, 100) < 0 { return 0 } }
+            for _ in 0..10u64 { if bloodsekai.win.Win.event(mut e, 100) < 0 { return 0 } }
         }
         0
     }

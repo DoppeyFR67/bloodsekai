@@ -1,37 +1,37 @@
 /// Hands without a Mac: what would have been pressed, in a list.
-namespace farscreen.tests
+namespace bloodsekai.tests
 
-layer Written: farscreen.hands.Fingers needs { std.sys.Stdio } {
+layer Written: bloodsekai.hands.Fingers needs { std.sys.Stdio } {
     fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) { std.sys.Stdio.eprintln("m$kind b$button c$clicks") }
     fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64) { std.sys.Stdio.eprintln("w$dx,$dy $smooth") }
     fn press(code: u32, down: bool, again: bool, flags: u64) { std.sys.Stdio.eprintln("k$code $down ${flags & 0x1f0000}") }
 }
 
 test "messages come back as they were" {
-    let all: Vec<farscreen.wire.Ask> = [.Move { x: 0.25, y: 1.0 }, .Button { n: 4, down: true, x: 0.0, y: 0.5 }, .Wheel { dx: -7, dy: 240 }, .Key { scan: 0xe04d, down: true, again: true }, .Release, .Ack { seq: 4000000000 }, .Ping { at: 123456789012345 }, .WantKey, .Choose { id: 7 }, .Shots, .Keys { pc: true }]
+    let all: Vec<bloodsekai.wire.Ask> = [.Move { x: 0.25, y: 1.0 }, .Button { n: 4, down: true, x: 0.0, y: 0.5 }, .Wheel { dx: -7, dy: 240 }, .Key { scan: 0xe04d, down: true, again: true }, .Release, .Ack { seq: 4000000000 }, .Ping { at: 123456789012345 }, .WantKey, .Choose { id: 7 }, .Shots, .Keys { pc: true }]
     for a in all {
         let b = std.bytes.Bytes.new()
-        farscreen.wire.put_ask(mut b, a)
-        assert farscreen.wire.read_ask(b.view_of()) == Option.Some(a)
+        bloodsekai.wire.put_ask(mut b, a)
+        assert bloodsekai.wire.read_ask(b.view_of()) == Option.Some(a)
         // One byte less or more is nothing we know.
-        assert farscreen.wire.read_ask(b.view_range(0, b.len() - 1)) == Option<farscreen.wire.Ask>.None
+        assert bloodsekai.wire.read_ask(b.view_range(0, b.len() - 1)) == Option<bloodsekai.wire.Ask>.None
         b.push_byte(0)
-        assert farscreen.wire.read_ask(b.view_of()) == Option<farscreen.wire.Ask>.None
+        assert bloodsekai.wire.read_ask(b.view_of()) == Option<bloodsekai.wire.Ask>.None
     }
 }
 
 test "places off the screen are refused" {
     for x in [1.5f32, -0.1f32, std.f32.from_bits(0x7fc00000)] {
         let b = std.bytes.Bytes.new()
-        farscreen.wire.put_ask(mut b, .Move { x, y: 0.5 })
-        assert farscreen.wire.read_ask(b.view_of()) == Option<farscreen.wire.Ask>.None
+        bloodsekai.wire.put_ask(mut b, .Move { x, y: 0.5 })
+        assert bloodsekai.wire.read_ask(b.view_of()) == Option<bloodsekai.wire.Ask>.None
     }
 }
 
 test "a double click counts to two, a slow one does not" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         for t in [0u64, 200000u64, 2000000u64] {
             let _ = h.take(.Button { n: 0, down: true, x: 0.5, y: 0.5 }, t)
             let _ = h.take(.Button { n: 0, down: false, x: 0.5, y: 0.5 }, t + 50000)
@@ -43,7 +43,7 @@ test "a double click counts to two, a slow one does not" {
 test "moving with the button held is dragging" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         let _ = h.take(.Move { x: 0.1, y: 0.1 }, 0)
         let _ = h.take(.Button { n: 1, down: true, x: 0.1, y: 0.1 }, 0)
         let _ = h.take(.Move { x: 0.2, y: 0.1 }, 0)
@@ -54,11 +54,11 @@ test "moving with the button held is dragging" {
 test "Ctrl of a PC is Command, and stays Ctrl if one wants that" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         let _ = h.take(.Key { scan: 0x1d, down: true, again: false }, 0)
         let _ = h.take(.Key { scan: 0x2e, down: true, again: false }, 0)
         assert news(mut read) == "k55 true 1048576|k8 true 1048576|"
-        let m = farscreen.hands.Hands.new(false)
+        let m = bloodsekai.hands.Hands.new(false)
         let _ = m.take(.Key { scan: 0x1d, down: true, again: false }, 0)
         assert news(mut read) == "k59 true 262144|"
     }
@@ -67,7 +67,7 @@ test "Ctrl of a PC is Command, and stays Ctrl if one wants that" {
 test "Win+Space is Spotlight, Alt+Tab changes the program, and the keys are themselves again afterwards" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         // Win (Control) held, Space: Command+Space. Then C with Win still held: Control+C.
         key_to(mut h, 0xe05b, true)
         let _ = news(mut read)
@@ -92,7 +92,7 @@ test "Win+Space is Spotlight, Alt+Tab changes the program, and the keys are them
     }
 }
 
-priv fn key_to(mut h: farscreen.hands.Hands, scan: u32, down: bool) needs { farscreen.hands.Fingers } { let _ = h.take(.Key { scan, down, again: false }, 0) }
+priv fn key_to(mut h: bloodsekai.hands.Hands, scan: u32, down: bool) needs { bloodsekai.hands.Fingers } { let _ = h.take(.Key { scan, down, again: false }, 0) }
 
 test "the list of screens, whole and cut off" {
     let b = std.bytes.Bytes.new()
@@ -101,16 +101,16 @@ test "the list of screens, whole and cut off" {
         b.push_byte(name.len().to_u8())
         b.push_bytes(std.bytes.of_str(name).view_of())
     }
-    let all = farscreen.wire.read_screens(b.view_of())
+    let all = bloodsekai.wire.read_screens(b.view_of())
     assert all.len() == 2 && all[0].name == "PG32UCDP" && all[1].id == 7 && all[1].hz == 240
-    assert farscreen.wire.read_screens(b.view_range(0, b.len() - 1)).len() == 1
-    assert farscreen.wire.read_screens(b.view_range(0, 5)).len() == 0
+    assert bloodsekai.wire.read_screens(b.view_range(0, b.len() - 1)).len() == 1
+    assert bloodsekai.wire.read_screens(b.view_range(0, 5)).len() == 0
 }
 
 test "when the PC goes nothing stays pressed" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         let _ = h.take(.Key { scan: 0x2a, down: true, again: false }, 0)
         let _ = h.take(.Key { scan: 0x1e, down: true, again: false }, 0)
         let _ = h.take(.Button { n: 0, down: true, x: 0.5, y: 0.5 }, 0)
@@ -125,7 +125,7 @@ test "when the PC goes nothing stays pressed" {
 test "wheels: a notch is one event, finer steps add up" {
     provide { std.sys.Stdio.Capture, Written } {
         let read: u64 = 0
-        let h = farscreen.hands.Hands.new(true)
+        let h = bloodsekai.hands.Hands.new(true)
         let _ = h.take(.Wheel { dx: 0, dy: -240 }, 0)
         assert news(mut read) == "w0,-40 false|w0,-40 false|"
         let _ = h.take(.Wheel { dx: 0, dy: 2 }, 0)
@@ -148,7 +148,7 @@ priv fn key(n: u8) -> Vec<u8> { Vec.filled<u8>(32, n) }
 priv fn caller(port: u16, his: [u8], spoil: bool) -> str needs { std.sys.Net, std.sys.Random } {
     let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None) catch { _ => { return "no road" } }
     defer std.sys.Net.close_quiet(move fd)
-    let ends = farscreen.link.call(fd, his) catch { _ => { return "sent away" } }
+    let ends = bloodsekai.link.call(fd, his) catch { _ => { return "sent away" } }
     let out = ends.out() catch { _ => { return "no key" } }
     let from_ = ends.back() catch { _ => { return "no key" } }
     for i in 0..3u64 { out.send(fd, std.bytes.of_str("hello $i").view_of()) catch { _ => {} } }
@@ -160,7 +160,7 @@ priv fn caller(port: u16, his: [u8], spoil: bool) -> str needs { std.sys.Net, st
 priv fn host(door: std.os.Fd, ours: [u8], spoil: bool) -> str needs { std.sys.Net, std.sys.Random } {
     let fd = std.sys.Net.accept(door) catch { _ => { return "nobody" } }
     defer std.sys.Net.close_quiet(move fd)
-    let ends = farscreen.link.answer(fd, ours) catch { _ => { return "stranger" } }
+    let ends = bloodsekai.link.answer(fd, ours) catch { _ => { return "stranger" } }
     let out = ends.out() catch { _ => { return "no key" } }
     let from_ = ends.back() catch { _ => { return "no key" } }
     let heard = ""
@@ -191,9 +191,9 @@ test "both with the key understand each other, others get nothing" {
 }
 
 test "words of serve" {
-    let .Some(w) = farscreen.serve.wish(["1440p", "hz=999", "mbit=80", "mac-keys"]) else { assert false; return }
+    let .Some(w) = bloodsekai.serve.wish(["1440p", "hz=999", "mbit=80", "mac-keys"]) else { assert false; return }
     assert w.wide == 2560 && w.hz == 240 && w.mbit == 80 && !w.pc && !w.plug
-    let .Some(s) = farscreen.serve.wish(["smooth"]) else { assert false; return }
+    let .Some(s) = bloodsekai.serve.wish(["smooth"]) else { assert false; return }
     assert s.smooth && s.wide == 3840 && !w.smooth
-    assert farscreen.serve.wish(["bogus"]) is .None
+    assert bloodsekai.serve.wish(["bogus"]) is .None
 }

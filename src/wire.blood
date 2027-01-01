@@ -1,6 +1,6 @@
 /// What the two sides say to each other. One message is one byte that says what it is, then numbers (little end first), then maybe a lot of bytes.
 /// Every message travels inside a sealed record (link.blood), so nothing here has to doubt who sent it, only whether it makes sense.
-namespace farscreen.wire
+namespace bloodsekai.wire
 
 pub const PORT: u16 = 47910
 /// The longest message: a key picture of a 4K screen full of noise is about 3 MB.

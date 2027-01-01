@@ -119,7 +119,7 @@ int ui_draw(const UiState *s, int wide, int high) {
             } else if (x.id == UI_HOME) { fill(x.r, 8 * k, rgb(hot || s->home ? RAISED : PANEL)); bool words_ = x.r.right - x.r.left > 60 * k; icon(0xE7C4, rect(x.r.left, x.r.top, 38 * k, x.r.bottom - x.r.top), 14 * k, rgb(INK)); if (words_) text(L"All screens", { x.r.left + 36 * k, x.r.top, x.r.right - 6 * k, x.r.bottom }, 13 * k, 600, rgb(INK));
             } else if (x.id >= UI_TAB && x.id < UI_CARD) { const UiScreen &z = s->list[x.id - UI_TAB]; bool on = z.id == s->current; if (on || hot) fill(x.r, 8 * k, rgb(RAISED, on ? 1 : .5f)); if (on) dot(x.r.left + 14 * k, (x.r.top + x.r.bottom) / 2, 3 * k, rgb(RED)); text(z.name, { x.r.left + (on ? 25 : 14) * k, x.r.top, x.r.right - 8 * k, x.r.bottom }, 13 * k, on ? 600 : 400, rgb(on || hot ? INK : SOFT)); }
         }
-        if (s->link != 1) text(L"Farscreen", rect(16 * k, 0, 200 * k, b), 13 * k, 600, rgb(INK)); else if (s->stats && s->current) { WCHAR f[64]; swprintf(f, 64, L"%d fps  \u00B7  %d Mbit/s", s->fps, s->mbit); text(f, rect(right - 158 * k, 0, 146 * k, b), 12.5f * k, 400, rgb(SOFT), RIGHT); } dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        if (s->link != 1) text(L"Bloodsekai", rect(16 * k, 0, 200 * k, b), 13 * k, 600, rgb(INK)); else if (s->stats && s->current) { WCHAR f[64]; swprintf(f, 64, L"%d fps  \u00B7  %d Mbit/s", s->fps, s->mbit); text(f, rect(right - 158 * k, 0, 146 * k, b), 12.5f * k, 400, rgb(SOFT), RIGHT); } dc->SetTransform(D2D1::Matrix3x2F::Identity());
     }
     if (pill > 0) fill(rect(w / 2 - 60 * k, 0, 120 * k, 5 * k), 2.5f * k, rgb(RED, pill * .95f));
     if (dc->EndDraw() == D2DERR_RECREATE_TARGET) ui_lost(); return moves;

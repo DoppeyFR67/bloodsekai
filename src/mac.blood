@@ -1,5 +1,5 @@
 /// macOS as a service. The other side is native/mac.m, the contract native/far.h.
-namespace farscreen.mac
+namespace bloodsekai.mac
 
 @repr(C) @derive(Copy)
 pub struct Packet {
@@ -33,15 +33,15 @@ pub shareable extern service Mac {
     fn press(code: u32, down: u32, again: u32, flags: u64) = "far_press"
 }
 
-/// The hands of `farscreen.hands`, on the real Mac.
-pub layer Real: farscreen.hands.Fingers needs { Mac } {
+/// The hands of `bloodsekai.hands`, on the real Mac.
+pub layer Real: bloodsekai.hands.Fingers needs { Mac } {
     fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) { Mac.mouse(kind, x, y, button, clicks, flags) }
     fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64) { Mac.wheel(dx, dy, if smooth { 1 } else { 0 }, flags) }
     fn press(code: u32, down: bool, again: bool, flags: u64) { Mac.press(code, if down { 1 } else { 0 }, if again { 1 } else { 0 }, flags) }
 }
 
 /// Only says what it would do: for tries without touching the Mac.
-pub layer Told: farscreen.hands.Fingers needs { std.sys.Stdio } {
+pub layer Told: bloodsekai.hands.Fingers needs { std.sys.Stdio } {
     fn mouse(kind: u32, x: f32, y: f32, button: u32, clicks: u32, flags: u64) { std.sys.Stdio.eprintln("  mouse kind $kind at $x, $y button $button clicks $clicks flags $flags") }
     fn wheel(dx: i32, dy: i32, smooth: bool, flags: u64) { std.sys.Stdio.eprintln("  wheel $dx, $dy smooth $smooth flags $flags") }
     fn press(code: u32, down: bool, again: bool, flags: u64) { std.sys.Stdio.eprintln("  key $code down $down again $again flags $flags") }
