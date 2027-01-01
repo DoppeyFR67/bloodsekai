@@ -1,2 +1,3 @@
-# source env.sh   puts the pinned Blood on the path; compiler and cache live on the Seagate
-export PATH="/Volumes/Seagate/Applications/Blood/bin:$PATH" BLOOD_CACHE_DIR=/Volumes/Seagate/Applications/Blood/cache
+# source env.sh   puts the pinned Blood (0.0.23) on the path, if it is unpacked where FARSCREEN_BLOOD says; otherwise the one already on the path is used
+d="${FARSCREEN_BLOOD:-/Volumes/Seagate/Applications/Blood}"
+if [ -d "$d/bin" ]; then export PATH="$d/bin:$PATH" BLOOD_CACHE_DIR="$d/cache"; fi
