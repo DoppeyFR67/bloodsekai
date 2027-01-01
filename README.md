@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="art/banner.png" alt="Reincarnated in the Blood programming language as a Windows to Mac remote control app. Light novel cover: a small living monitor with a red screen and a crimson cape raises a giant mouse cursor as a sword." width="100%">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="art/banner.png">
+  <img src="art/banner.webp" alt="Reincarnated in the Blood programming language as a Windows to Mac remote control app. Light novel cover: a small living monitor with a red screen and a crimson cape raises a giant mouse cursor as a sword." width="100%">
+</picture>
 
 <br>
 
