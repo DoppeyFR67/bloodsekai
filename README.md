@@ -63,7 +63,23 @@ So now I live in a title bar. My name is **Bloodsekai**. I put your Mac's screen
 ## ⚔️ The summoning ritual
 
 **Your party:** a Mac with Apple Silicon (macOS 15 or newer), a PC with Windows 10 or 11, and one network for both.
-There are no ready-made downloads yet, so you forge it yourself.
+There are no downloads. You forge it yourself, or you do what everyone does:
+
+### 🤖 The lazy route: let your clanker build it
+
+Paste this into your coding agent, once on the Mac and once on the PC:
+
+```text
+Set up Bloodsekai from https://github.com/DoppeyFR67/bloodsekai on this computer.
+Read README.md and docs/NOTES.md first. Use Blood 0.0.23 exactly, not a newer one.
+On a Mac: run the tests, then app/build.sh, then build/bloodsekai pair. Tell me when to
+allow Screen Recording and Accessibility; I click those myself.
+On Windows: run the tests, then build.cmd. Ask me for my Mac's name, and bring the key
+file over from the Mac with scp. Never print the key or paste it into the chat.
+Ask me before you install anything.
+```
+
+Made of flesh, or just curious? Here is the long way:
 
 ```sh
 git clone https://github.com/DoppeyFR67/bloodsekai.git
